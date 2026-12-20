@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.mymemory.translated.net; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Daily budget and monthly payments tracker with automatic month-to-month carry-over, reports and backups.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Monthly Expenses</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14060c">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<noscript>This app needs JavaScript.</noscript>
+<div id="errBanner"></div>
+<div class="title">
+  <svg class="ico ico-lg title-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+  Monthly expenses
+</div>
+<div id="inlineConfirm" role="dialog" aria-live="polite">
+  <div id="icmsg" style="white-space:pre-line;margin-bottom:10px;line-height:1.4"></div>
+  <div style="display:flex;gap:8px">
+    <button class="go" id="icyes" style="flex:1;padding:9px 10px;font-size:14px">Yes</button>
+    <button class="lnk" id="icno" style="flex:1;padding:9px 10px;font-size:14px">No</button>
+  </div>
+</div>
+<div id="modal">
+  <div class="card" style="margin:0;border:2px solid var(--ac)">
+    <div id="mmsg" style="white-space:pre-line;margin-bottom:14px;font-size:16px"></div>
+    <div style="display:flex;gap:10px"><button class="go" id="myes" style="flex:1;width:auto">Yes</button><button class="lnk" id="mno" style="flex:1;font-size:17px">No</button></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="nav">
+  <button id="prev" aria-label="Previous month"><svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+  <h1 id="mlabel"></h1>
+  <button id="next" aria-label="Next month"><svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+</div>
+
+<div class="card hero" id="hero">
+  <div class="sl"><span id="dfl">From last month</span><b id="open"></b></div>
+  <div class="sl"><span id="bform">Balance</span><b id="bud"></b></div>
+  <div class="sl"><span>Spent this month</span><b id="spent"></b></div>
+  <div class="sl tot"><span id="rlab">Final total balance</span><b id="rem" class="big"></b></div>
+  <div id="tform" style="text-align:center;opacity:.85;font-size:11.5px;padding-bottom:2px"></div>
+  <div id="hid" style="display:none"><span id="status"></span>
+    <div class="bar" id="bar"><i id="barf"></i></div>
+    <div id="trio"></div><span id="lftl"></span><b id="lft"></b><span id="lcap"></span>
+    <div id="deprow"><b id="dep"></b></div>
+    <div id="pdrow"><span id="pdl"></span><b id="perday"></b></div>
+  </div>
+</div>
+
+<div class="card">
+  <div id="etab" style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="chip on" data-m="d" style="flex:1;padding:11px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h4"/></svg> Daily</button>
+    <button class="chip" data-m="p" style="flex:1;padding:11px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Monthly</button>
+  </div>
+  <div id="dform">
+    <div class="sec"><h2 id="fh">New entry</h2></div>
+    <div class="seg">
+      <button id="bm" class="on m"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg> Spend</button>
+      <button id="bp" class="p"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Deposit</button>
+      <button id="bc" class="c" style="display:none"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg> Carry-in</button>
+    </div>
+    <input id="amt" aria-label="Amount" type="number" inputmode="decimal" step="0.01" placeholder="Amount">
+    <input id="date" aria-label="Date" type="date">
+    <input id="note" aria-label="Note" maxlength="80" type="text" placeholder="Note (optional)">
+    <div id="cats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+    <button class="go" id="add">Add</button>
+    <button class="lnk" id="cx" style="display:none;width:100%;margin-top:8px">Cancel edit</button>
+    <div id="amsg" style="display:none;margin-top:8px;font-size:13px;text-align:center;color:var(--mut)"></div>
+  </div>
+  <div id="pform" style="display:none">
+    <div class="sec"><h2>New monthly</h2></div>
+    <div id="pcats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+    <input id="pamt" aria-label="Amount" type="number" inputmode="decimal" step="0.01" placeholder="Amount (rent, bills, laundry...)">
+    <input id="pdate" aria-label="Date" type="date">
+    <input id="pnote" aria-label="Note" maxlength="80" type="text" placeholder="Note (optional, Arabic is OK)">
+    <div id="pmsg" style="display:none;margin-bottom:10px;font-size:14px;color:var(--mut)"></div>
+    <button class="go" id="padd">Add monthly</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="sec" style="margin:0">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M10 8h6"/><path d="M10 12h6"/><path d="M10 16h4"/></svg></span>Records (this month)</h2>
+    <button class="lnk" id="ltog">Show ▼</button>
+  </div>
+  <div id="rbody" style="display:none;margin-top:10px">
+    <div id="rtab" style="display:flex;gap:8px;margin-bottom:6px">
+      <button class="chip on" data-m="d" style="flex:1;padding:11px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/></svg> Daily</button>
+      <button class="chip" data-m="p" style="flex:1;padding:11px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Monthly</button>
+    </div>
+    <input id="rsearch" type="search" aria-label="Search records" placeholder="Search note, category, amount, date" autocomplete="off">
+    <div id="list"></div>
+    <div id="plist" style="display:none"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="sec">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg></span>Month totals</h2>
+  </div>
+  <div id="tseg" style="display:flex;gap:8px;margin-bottom:8px"><button class="chip on" data-t="a" style="flex:1">Everything</button><button class="chip" data-t="d" style="flex:1">Daily</button><button class="chip" data-t="p" style="flex:1">Monthly</button></div>
+  <div id="tbody"></div>
+</div>
+
+<div class="card">
+  <div class="sec">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span>Statistics by category</h2>
+  </div>
+  <div id="donut"></div>
+  <div id="catsum"></div>
+  <div class="sec" style="margin-top:16px">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></span>Daily spending</h2>
+    <button class="lnk" id="dtog">Enlarge ⤢</button>
+  </div>
+  <div id="bars"></div>
+</div>
+
+<div class="card">
+  <div class="sec">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></span>Reports (this month)</h2>
+  </div>
+  <div id="xseg" style="display:flex;gap:8px;margin-bottom:10px"><button class="chip on" data-t="a" style="flex:1">All together</button><button class="chip" data-t="d" style="flex:1">Daily</button><button class="chip" data-t="p" style="flex:1">Monthly</button></div>
+  <div style="display:flex;gap:8px">
+    <button class="lnk" id="xpdf" style="flex:1;padding:12px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg> Save as PDF</button>
+    <button class="lnk" id="xxl" style="flex:1;padding:12px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg> Save as Excel</button>
+  </div>
+  <div id="xmsg" style="display:none;margin-top:10px;font-size:14px;color:var(--mut)"></div>
+</div>
+
+<div class="card">
+  <div class="sec" style="margin:0">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l-.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>Settings</h2>
+    <button class="lnk" id="stog">Show ▼</button>
+  </div>
+  <div id="sbody" style="display:none;margin-top:10px">
+    <div class="rate" style="margin-top:0">Daily amount $ <input id="dr" aria-label="Daily amount" type="number" inputmode="decimal" step="0.01" min="0" style="width:100px;height:42px"><button class="lnk" id="drsave">Save</button></div>
+    <div id="drnote" style="font-size:12px;color:var(--mut);margin-top:6px"></div>
+    <div class="sm-stack" id="smBox">
+      <div class="sm-head"><span>Start month</span><span id="sm_cur" style="font-size:12px;color:var(--ok)"></span></div>
+      <div class="sm-row">
+        <select id="sm_month" aria-label="Start month"></select>
+        <select id="sm_year" aria-label="Start year"></select>
+        <button type="button" class="sm-check" id="smsave" aria-label="Confirm start month" title="Confirm start month">✓</button>
+      </div>
+      <input id="sm" type="hidden">
+    </div>
+    <div class="rate">Balance before the start month</div>
+    <div id="obs" style="display:flex;gap:8px;margin-top:8px"><button class="chip on" data-s="d" style="flex:1">− Deficit</button><button class="chip" data-s="s" style="flex:1">+ Surplus</button></div>
+    <div class="rate"><span>$</span><input id="ob" aria-label="Balance before start month" type="number" inputmode="decimal" step="0.01" min="0" style="width:120px;height:42px"><button class="lnk" id="obsave">Save</button></div>
+    <div style="font-size:12px;color:var(--mut);margin-top:8px">Pick Deficit (−) or Surplus (+), type the amount, then tap Save. Leave 0 if you have none.</div>
+    <div style="border-top:1px solid var(--ln);margin-top:14px;padding-top:12px">
+      <div style="font-size:12px;color:var(--mut);margin-bottom:8px">Start fresh. You can undo right after with "Undo reset/restore" in the History log.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="lnk" id="rmonth" style="flex:1">Reset this month</button><button class="lnk" id="rcarry" style="flex:1">Zero carry-over</button><button class="lnk" id="rall" style="flex:1 1 100%;border-color:var(--bad);color:var(--bad)">Reset everything</button></div>
+    </div>
+    <button class="lnk" id="inst">Install app on this device</button>
+    <div class="hint">iPhone: open this page in Safari, tap Share, then "Add to Home Screen". Android/Chrome: menu, then "Install app".</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="sec" style="margin:0">
+    <h2><span class="ico-badge"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>History log</h2>
+    <button class="lnk" id="htog">Show ▼</button>
+  </div>
+  <div id="hbody" style="display:none;margin-top:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <button class="lnk" id="bk">Backup to Notes</button>
+      <button class="lnk" id="bjson">Backup file</button>
+      <button class="lnk" id="bpdf">Backup as PDF</button>
+      <button class="lnk" id="rs">Restore</button>
+      <button class="lnk" id="rjson">Restore file</button>
+      <button class="lnk" id="lc">Clear all</button>
+      <button class="lnk" id="ur" style="display:none">Undo reset/restore</button>
+    </div>
+    <input type="file" id="jfile" accept=".json,application/json,.txt,text/plain" style="display:none">
+    <div id="hmsg" style="display:none;margin-bottom:10px;font-size:14px;color:var(--mut)"></div>
+    <textarea id="bt" aria-label="Backup text" rows="9"></textarea>
+    <button class="lnk" id="bgo" style="display:none;margin-bottom:10px">Restore now</button>
+    <div id="logl"></div>
+  </div>
+</div>
+
+<div id="bw" style="text-align:center;color:var(--bad);font-size:14px;font-weight:600;padding-bottom:4px"></div>
+<div id="sv" style="text-align:center;color:var(--mut);font-size:13px;padding:6px 0 16px"></div>
+</body>
+</html>

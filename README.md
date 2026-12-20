@@ -1,0 +1,22 @@
+# Monthly Expenses
+
+Offline-capable budget tracker (works on phone and desktop). No server, no build step.
+
+## Publish on GitHub Pages
+1. Create a new GitHub repository (public or private with Pages enabled).
+2. Upload **everything in this folder** (keep the `icons/` and `vendor/` folders) to the repository root.
+3. Settings -> Pages -> Source: "Deploy from a branch" -> Branch: `main` / `(root)` -> Save.
+4. Open `https://<your-username>.github.io/<repo-name>/` after about a minute.
+
+## Install on the phone
+- iPhone: open the link in **Safari** -> Share -> **Add to Home Screen**.
+- Android: Chrome menu -> **Install app**.
+
+## Important
+- Data is stored in the browser of each device/website address. A new address (like GitHub Pages) starts empty:
+  use **History log -> Restore** (paste your old "Backup to Notes" text) or **Restore file**.
+- Make a backup regularly: **Backup to Notes** (text) or **Backup file** (.json).
+- When you upload a new version of the app, change `VERSION` in `sw.js` (v1 -> v2) so phones refresh the cache.
+
+## Files
+`index.html`, `style.css`, `app.js` (the app) - `sw.js` (offline cache) - `manifest.webmanifest` (install info) - `icons/` - `vendor/` (SheetJS for Excel export).
