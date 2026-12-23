@@ -3,36 +3,36 @@
 (function () {
   var box = null, open = document.getElementById("hbtn");
   var G = [
-    ["البداية: كل يوم", [
-      ['#etab [data-m="d"]', "المصاريف اليومية. اختارها لأي حاجة بتشتريها في يومك."],
-      ["#bm", "صرفت فلوس؟ اختار Spend، اكتب المبلغ، واختار القسم."],
-      ["#bp", "دخلت لك فلوس إضافية؟ اختار Deposit."],
-      ["#add", "آخر خطوة: دوس Add عشان المبلغ يتحفظ."]]],
-    ["المصاريف الشهرية", [
-      ['#etab [data-m="p"]', "الإيجار والفواتير والحلاق. حسابها منفصل ومش بتتخصم من الرصيد النهائي."]]],
-    ["مراجعة السجلات", [
-      ["#prev", "تنقّل بين الشهور بالأسهم اللي فوق."],
-      ["#ltog", "يفتح سجلات الشهر، وفيه خانة بحث."],
-      ["Edit", "القلم: تعديل سجل يومي غلط."],
-      ["Del", "السلة: مسح سجل. هيسألك قبل ما يمسح."]]],
-    ["التقارير", [
-      ["#xpdf", "تقرير للشهر تقراه أو تبعته. اختار الأول Daily أو Monthly أو الكل."],
-      ["#xxl", "نفس التقرير كملف Excel."]]],
-    ["حماية بياناتك (مهم)", [
-      ["#bk", "نسخة نصية تحفظها في Notes. اعملها كل أسبوع."],
-      ["#bjson", "نسخة كملف، احفظها في iCloud أو Drive."],
-      ["#rs", "ترجّع البيانات من نص الـbackup."],
-      ["#rjson", "ترجّع البيانات من ملف الـbackup."],
-      ["#ur", "رجعت في كلامك بعد Reset أو Restore؟ ده بيرجّع اللي كان قبله."]]],
-    ["الإعدادات", [
-      ["#drsave", "تغيّر المبلغ اليومي، من الشهر المفتوح وطالع."],
-      ["#smsave", "تأكيد أول شهر يبدأ منه الحساب."],
-      ["#obsave", "رصيد أو عجز كان معاك قبل أول شهر."],
-      ["#rmonth", "يمسح سجلات الشهر المفتوح (يومي وشهري) ويصفّر المترحّل."],
-      ["#rcarry", "يصفّر المترحّل من اللي فات، وسجلاتك زي ما هي."],
-      ["#rall", "يمسح كل حاجة. اعمل backup الأول."]]],
-    ["التحديثات", [
-      ["#vbtn", "يجيب آخر نسخة من GitHub. لونه بينوّر لما يبقى فيه تحديث."]]]
+    ["Start here: every day", [
+      ['#etab [data-m="d"]', "For anything you buy during the day."],
+      ["#bm", "You paid for something: tap Spend, type the amount, pick a category."],
+      ["#bp", "Extra money came in: tap Deposit."],
+      ["#add", "Last step: tap Add to save it."]]],
+    ["Monthly payments", [
+      ['#etab [data-m="p"]', "Rent, bills, barber. Tracked separately and not taken from the final total."]]],
+    ["Check your records", [
+      ["#prev", "Use the top arrows to move between months."],
+      ["#ltog", "Opens this month’s records, with a search box."],
+      ["Edit", "Pencil: fix a wrong daily record."],
+      ["Del", "Trash: delete a record. It asks you first."]]],
+    ["Reports", [
+      ["#xpdf", "A monthly report to read or send. First choose All together, Daily or Monthly."],
+      ["#xxl", "The same report as an Excel file."]]],
+    ["Protect your data (important)", [
+      ["#bk", "A text copy to keep in Notes. Do it every week."],
+      ["#bjson", "A file copy. Keep it in iCloud or Drive."],
+      ["#rs", "Bring your data back from the backup text."],
+      ["#rjson", "Bring your data back from the backup file."],
+      ["#ur", "Changed your mind after a Reset or Restore? This undoes it."]]],
+    ["Settings", [
+      ["#drsave", "Change the daily amount, from the open month onward."],
+      ["#smsave", "Confirm the first month the calculation starts from."],
+      ["#obsave", "Money you had, or owed, before the first month."],
+      ["#rmonth", "Deletes the open month (daily and monthly) and zeros the carry-over."],
+      ["#rcarry", "Zeros the carry-over. Your records stay."],
+      ["#rall", "Deletes everything. Back up first."]]],
+    ["Updates", [
+      ["#vbtn", "Gets the latest version from GitHub. It lights up when an update is ready."]]]
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
   function copy(key) { /* a picture of the real button, so it always looks the same as in the app */
@@ -43,9 +43,9 @@
     var w = el("div", src && src.parentNode.classList.contains("seg") ? "hpic seg" : "hpic"); w.appendChild(c); return w;
   }
   function build() {
-    box = el("dialog"); box.id = "help"; box.dir = "rtl"; box.lang = "ar";
-    var head = el("div", "hhead"), x = el("button", "lnk", "✕ إغلاق");
-    head.appendChild(el("b", "", "إزاي تستخدم التطبيق")); head.appendChild(x);
+    box = el("dialog"); box.id = "help"; box.dir = "ltr"; box.lang = "en";
+    var head = el("div", "hhead"), x = el("button", "lnk", "✕ Close");
+    head.appendChild(el("b", "", "How to use")); head.appendChild(x);
     x.onclick = function () { box.close() }; box.appendChild(head);
     G.forEach(function (g, i) {
       var d = el("details"); d.open = i === 0; d.appendChild(el("summary", "", g[0]));

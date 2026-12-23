@@ -108,14 +108,17 @@ body{max-width:1000px;padding:28px 24px;display:grid;grid-template-columns:repea
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 @media (hover:hover){.lnk:hover,.chip:hover,.nav button:hover{border-color:var(--ac)}.go:hover{filter:brightness(1.08)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-#vbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 14px;padding:8px 8px 8px 14px;border:1px solid var(--ln);border-radius:14px;background:rgba(24,20,28,.92);font-size:12px;color:var(--mut);grid-column:1/-1}
-#vtext{min-width:0}
-#vtext small{display:block;font-size:11px}
-#vbtn{flex-shrink:0}
-#vbtn.new{background:linear-gradient(135deg,#b4234f,#7a1330);border-color:transparent;color:#fff}
+#vbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px;padding:12px;border:1px solid rgba(225,100,130,.35);border-radius:20px;background:linear-gradient(135deg,rgba(159,18,57,.28),rgba(24,20,28,.95) 60%);box-shadow:0 8px 24px rgba(159,18,57,.18);font-size:12px;grid-column:1/-1}
+#vstat{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--mut)}
+#vstat i{width:9px;height:9px;flex-shrink:0;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(94,228,165,.16)}
+#vbar:has(#vbtn.new) #vstat i{background:var(--ac);box-shadow:0 0 0 4px rgba(224,112,140,.25)}
+#vtext{min-width:0;color:var(--tx)}
+#vtext small{display:block;font-size:11px;color:var(--mut)}
+#vbtn,#hbtn{padding:11px 8px;border-radius:14px;font-weight:600}
+#hbtn{background:linear-gradient(135deg,#b4234f,#7a1330);border-color:transparent;color:#fff}
+#vbtn.new{border-color:var(--ac);box-shadow:0 0 14px rgba(224,112,140,.5)}
 #vbtn.spin .ico{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#hbtn{flex-shrink:0;margin-left:auto}
 #help{width:min(94vw,520px);max-height:88vh;max-height:88dvh;padding:0 14px 14px;border:1px solid var(--ln);border-radius:22px;background:#151117;color:var(--tx);overscroll-behavior:contain}
 #help::backdrop{background:rgba(0,0,0,.7)}
 .hhead{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;background:#151117;font-size:17px}
