@@ -16,7 +16,7 @@ Offline-capable budget tracker (works on phone and desktop). No server, no build
 - Data is stored in the browser of each device/website address. A new address (like GitHub Pages) starts empty:
   use **History log -> Restore** (paste your old "Backup to Notes" text) or **Restore file**.
 - Make a backup regularly: **Backup to Notes** (text) or **Backup file** (.json).
-- When you upload a new version of the app, change `VERSION` in `sw.js` (v1 -> v2) so phones refresh the cache.
+- Version number and date are set automatically by `.github/workflows/deploy.yml` (Pages source must be "GitHub Actions").
 
 ## Files
 `index.html`, `style.css`, `app.js` (the app) - `sw.js` (offline cache) - `manifest.webmanifest` (install info) - `icons/` - `vendor/` (SheetJS for Excel export).

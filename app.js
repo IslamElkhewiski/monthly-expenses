@@ -113,7 +113,9 @@ function sayP(m) { var t = $("pmsg"); t.textContent = m; t.style.display = "bloc
 function sayH(m) { var t = $("hmsg"); t.textContent = m; t.style.display = "block"; clearTimeout(hT); hT = setTimeout(function () { t.style.display = "none" }, 9000) }
 
 var pendingYes = null;
-function hideConfirmations() { $("inlineConfirm").style.display = "none"; $("modal").style.display = "none"; pendingYes = null }
+/* Keep a reference: render() rebuilds the lists and would otherwise destroy the box placed inside them. */
+var IC = $("inlineConfirm");
+function hideConfirmations() { IC.style.display = "none"; document.body.appendChild(IC); $("modal").style.display = "none"; pendingYes = null }
 function ask(msg, cb, anchorEl) {
   hideConfirmations(); pendingYes = cb;
   if (anchorEl && anchorEl.parentNode) {
@@ -156,7 +158,16 @@ function sv() {
   $("sv").textContent = (OK ? ("Saved on this phone: " + S.entries.length + " entries" + ((S.pays || []).length ? " + " + S.pays.length + " monthly" : "") + (S.last ? " · last change " + S.last : "")) : "WARNING: this browser is not saving data. Use Backup to Notes.") + " · Cloud: " + CL + (lb === null ? " · Backup: never" : " · Backup: " + (lb === 0 ? "today" : lb + " days ago"));
 }
 function push() { if (!CLOUD) return; CLOUD.set({ json: JSON.stringify(S) }).then(function () { CL = "saved"; sv() }).catch(function () { CL = "error"; sv() }) }
+function newerOnDisk() {
+  try { var p = JSON.parse(localStorage.getItem(KEY)); if (p && Array.isArray(p.entries) && (p.ver || 0) > (S.ver || 0)) return p } catch (e) { }
+  return null;
+}
+function syncDisk() { var p = newerOnDisk(); if (p) { var v = S.view; S = normalizeState(p); S.view = v || S.view; render() } }
+window.addEventListener("pageshow", syncDisk);
+window.addEventListener("focus", syncDisk);
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") syncDisk() });
 function flushSave(q) {
+  if (q && newerOnDisk()) return; /* an old window must never overwrite newer records */
   if (!q) { S.ver = Date.now(); DIRTY = true }
   try { localStorage.setItem(KEY, JSON.stringify(S)); OK = true } catch (e) { OK = false }
   if (!q) push();
@@ -434,6 +445,7 @@ $("add").onclick = async function () {
   S.entries.push(e);
   log("Added " + money(e.amount) + (e.cat ? " [" + e.cat + "]" : "") + (e.note ? " " + e.note : "") + " on " + e.date);
   gotoMonthOf(e.date); resetForm(); render();
+  if (e.date.slice(0, 7) < S.start) sayA("Saved. This date is before your start month (" + S.start + "), so it is not carried into later months.", 9000);
 };
 
 $("list").onclick = function (ev) {
@@ -577,7 +589,8 @@ $("bgo").onclick = function () {
     if ((m = l.match(/^Daily amount:\s*([\d.]+)/))) { rate = parseFloat(m[1]); return }
     if (mode === 0 && (m = l.match(/^(\d{4}-\d\d-\d\d)\s*\|\s*(-?[\d.]+)\s*\|([^|]*)\|?(.*)$/))) {
       var parts = m[4].split("|"), at = (parts[0] || "").trim(), cat = (parts[1] || "").trim();
-      en.push({ id: Date.now() + "-" + (i++), date: m[1], amount: parseFloat(m[2]), note: m[3].trim(), at: at, cat: cat, carry: cat === "Carry-in" });
+      var nm = m[3].trim(), om = nm.match(/^(.*) \(([^()]*[\u0600-\u06FF][^()]*)\)$/);
+      en.push({ id: Date.now() + "-" + (i++), date: m[1], amount: parseFloat(m[2]), note: om ? om[1] : nm, origNote: om ? om[2] : nm, at: at, cat: cat, carry: cat === "Carry-in" });
     } else if (mode === 2 && (m = l.match(/^(\d{4}-\d\d-\d\d)\s*\|\s*([\d.]+)\s*\|([^|]*)\|([^|]*)\|?(.*)$/))) {
       pa.push({ id: Date.now() + "-" + (i++), date: m[1], amount: parseFloat(m[2]), cat: m[3].trim(), note: m[4].trim(), at: m[5].trim() });
     } else if (mode === 1 && l.indexOf(" || ") > -1) {
@@ -829,7 +842,8 @@ $("xxl").onclick = async function () {
   await prep(L);
   await loadXlsx();
   if (typeof XLSX === "undefined") {
-    var src = TAB === "p" ? L.ps.slice().reverse().map(function (x) { return [x.date, "Monthly", x.amount, x.cat, x.note || ""] }) : rows.map(function (e) { return [e.date, e.amount < 0 ? "Spend" : "Deposit", e.amount, e.cat || "", e.note || ""] });
+    var pr = L.ps.slice().reverse().map(function (x) { return [x.date, "Monthly", x.amount, x.cat, x.note || ""] });
+    var src = TAB === "p" ? pr : rows.map(function (e) { return [e.date, e.amount < 0 ? "Spend" : "Deposit", e.amount, e.cat || "", e.note || ""] }).concat(TAB === "a" ? pr : []);
     saveFile(fn + ".csv", "\ufeffDate,Type,Amount,Category,Note\n" + src.map(function (r) { return r.slice(0, 4).map(function (v) { return /^[=+\-@]/.test(String(v)) && isNaN(v) ? "'" + v : v }).concat('"' + String(en(r[4])).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"').join(",") }).join("\n"));
     return;
   }
@@ -933,3 +947,4 @@ window.addEventListener("appinstalled", function () { $("inst").style.display = 
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { }) });
 }
+window.APP_OK = true; /* read by guard.js */
