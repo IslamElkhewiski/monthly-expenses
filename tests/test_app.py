@@ -28,6 +28,7 @@ with sync_playwright() as p:
     page.fill("#pamt", "100")
     page.click("#padd")
     assert page.locator("#plist .it").count() == 1, "monthly add is broken"
+    page.click("#rptog")
     with page.expect_download():
         page.click("#xpdf")
     with page.expect_download():
@@ -52,6 +53,13 @@ with sync_playwright() as p:
     assert page.evaluate("() => S.entries[0].origNote") == "شاحن", "backup loses the original note"
     page.click("#hbtn")
     assert page.locator("#help .hrow").count() > 15, "guide is broken"
+    page.click("#help .hhead button")
+    for button, body in (("#ttog", "#tsec"), ("#ctog", "#csec"), ("#stog", "#sbody")):
+        assert not page.is_visible(body), body + " should start closed"
+        page.click(button)
+        assert page.is_visible(body), body + " does not open"
+        page.click(button)
+        assert not page.is_visible(body), body + " does not close"
     assert not errors, errors
     browser.close()
 server.shutdown()
