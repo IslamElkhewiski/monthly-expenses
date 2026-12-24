@@ -57,3 +57,24 @@
   }
   open.onclick = function () { if (!box) build(); box.showModal(); box.scrollTop = 0 };
 })();
+
+/* Collapsible cards. If this code never runs, every section added here simply stays visible. */
+(function () {
+  [["ltog", "rbody", "rec", "Records"], ["ttog", "tsec", "tot", "Month totals"], ["ctog", "csec", "stat", "Statistics"],
+   ["rptog", "rpsec", "rep", "Reports"], ["stog", "sbody", "set", "Settings"], ["htog", "hbody", "log", "History log"]].forEach(function (f) {
+    var btn = document.getElementById(f[0]), body = document.getElementById(f[1]);
+    if (!btn || !body) return;
+    var card = btn.closest(".card"), head = btn.parentNode, own = !btn.onclick;
+    function sync() { var open = body.style.display !== "none"; card.classList.toggle("open", open); btn.setAttribute("aria-expanded", open) }
+    card.classList.add("fold", "f-" + f[2]); head.classList.add("fhead");
+    btn.type = "button"; btn.setAttribute("aria-label", f[3]); btn.setAttribute("aria-controls", f[1]);
+    if (own) { body.style.display = "none"; btn.onclick = function () { body.style.display = body.style.display === "none" ? "block" : "none" } }
+    head.addEventListener("click", function (ev) { if (!btn.contains(ev.target)) btn.click() });
+    /* app.js also opens sections by itself, so follow the real state */
+    new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ["style"] });
+    sync();
+  });
+  /* A save message must never stay hidden inside a closed card */
+  var msg = document.getElementById("xmsg"), box = document.getElementById("rpsec");
+  if (msg && box) new MutationObserver(function () { if (msg.style.display !== "none") box.style.display = "block" }).observe(msg, { attributes: true, childList: true });
+})();
