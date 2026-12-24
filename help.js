@@ -1,4 +1,5 @@
 "use strict";
+/*! (c) 2026 Black Stone. All rights reserved. */
 /* "How to use" guide. Built only on first open, so it costs nothing while the app is in use. */
 (function () {
   var box = null, open = document.getElementById("hbtn");

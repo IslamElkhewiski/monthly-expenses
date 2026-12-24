@@ -1,3 +1,4 @@
+/*! (c) 2026 Black Stone. All rights reserved. */
 :root{color-scheme:dark;--bg:rgba(255,255,255,.07);--card:rgba(255,255,255,.09);--tx:#f4eeff;--mut:rgba(244,238,255,.62);--ln:rgba(255,255,255,.15);--ok:#5ee4a5;--bad:#ff6b6b;--ac:#e0708c}
 *{box-sizing:border-box}
 html{background:#000;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -108,17 +109,28 @@ body{max-width:1000px;padding:28px 24px;display:grid;grid-template-columns:repea
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 @media (hover:hover){.lnk:hover,.chip:hover,.nav button:hover{border-color:var(--ac)}.go:hover{filter:brightness(1.08)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-#vbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px;padding:12px;border:1px solid rgba(225,100,130,.35);border-radius:20px;background:linear-gradient(135deg,rgba(159,18,57,.28),rgba(24,20,28,.95) 60%);box-shadow:0 8px 24px rgba(159,18,57,.18);font-size:12px;grid-column:1/-1}
-#vstat{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--mut)}
-#vstat i{width:9px;height:9px;flex-shrink:0;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(94,228,165,.16)}
-#vbar:has(#vbtn.new) #vstat i{background:var(--ac);box-shadow:0 0 0 4px rgba(224,112,140,.25)}
-#vtext{min-width:0;color:var(--tx)}
-#vtext small{display:block;font-size:11px;color:var(--mut)}
-#vbtn,#hbtn{padding:11px 8px;border-radius:14px;font-weight:600}
-#hbtn{background:linear-gradient(135deg,#b4234f,#7a1330);border-color:transparent;color:#fff}
-#vbtn.new{border-color:var(--ac);box-shadow:0 0 14px rgba(224,112,140,.5)}
-#vbtn.spin .ico{animation:spin .8s linear infinite}
+#vbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin:0 0 14px;padding:13px;border:1px solid rgba(225,130,160,.45);border-radius:30px;background:linear-gradient(105deg,#4a1122,#1c1224 62%);box-shadow:0 8px 24px rgba(159,18,57,.18);grid-column:1/-1}
+#vcal{width:56px;border-radius:15px;overflow:hidden;background:#fff;text-align:center;font-weight:800}
+#vcal b{display:block;background:#a42c4e;color:#fff;font-size:11px;letter-spacing:.6px;padding:4px 0}
+#vcal span{display:block;color:#3b0a18;font-size:20px;line-height:33px}
+#vtext{min-width:0;display:flex;flex-direction:column;gap:2px}
+#vstate{display:flex;align-items:center;gap:7px;color:var(--ok);font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase}
+#vstate::before{content:"";width:8px;height:8px;flex-shrink:0;border-radius:50%;background:currentColor}
+#vbar[data-s=new] #vstate{color:var(--ac)}
+#vbar[data-s=off] #vstate{color:var(--mut)}
+#vwhen{font-size:clamp(14px,4.2vw,18px);color:#fff}
+#vsub{font-size:clamp(11px,3.1vw,13px);color:var(--mut)}
+.vgo{width:48px;height:48px;padding:0;border:0;border-radius:50%;background:linear-gradient(135deg,#c8687f,#7a2038);color:#fff;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.vgo .ico{width:21px;height:21px}
+.vgo.new{box-shadow:0 0 0 3px rgba(224,112,140,.45),0 0 14px rgba(224,112,140,.6)}
+.vgo.spin .ico{animation:spin .8s linear infinite}
+.hpic .vgo{width:48px}
+#hbtn{grid-column:1/-1;padding:10px 8px;border-radius:16px;font-weight:600;background:rgba(255,255,255,.08)}
 @keyframes spin{to{transform:rotate(360deg)}}
+#brand{grid-column:1/-1;text-align:center;padding:14px 0 8px;border-top:1px solid rgba(212,175,95,.3)}
+#brand img{display:block;margin:0 auto 8px;border-radius:50%}
+#brand p{margin:0;font-size:13px;color:#d9b76a}
+#brand small{color:var(--mut);font-size:11px}
 #help{width:min(94vw,520px);max-height:88vh;max-height:88dvh;padding:0 14px 14px;border:1px solid var(--ln);border-radius:22px;background:#151117;color:var(--tx);overscroll-behavior:contain}
 #help::backdrop{background:rgba(0,0,0,.7)}
 .hhead{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;background:#151117;font-size:17px}

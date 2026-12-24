@@ -1,4 +1,5 @@
 "use strict";
+/*! (c) 2026 Black Stone. All rights reserved. */
 window.addEventListener("error", function (ev) {
   var b = document.getElementById("errBanner");
   if (!b) return;
@@ -753,7 +754,7 @@ function makePdf(T, title, sub) {
       }
     });
     st += "0.86 0.86 0.90 RG 0.6 w 54 38 m 558 38 l S ";
-    st += "0.48 0.46 0.54 rg BT /F1 8 Tf 54 26 Td (Monthly Expenses Report) Tj ET ";
+    st += "0.48 0.46 0.54 rg BT /F1 8 Tf 54 26 Td (Monthly Expenses Report  |  Black Stone) Tj ET ";
     st += "BT /F1 8 Tf 508 26 Td (Page " + (i + 1) + " of " + pgs.length + ") Tj ET 0 0 0 rg\n";
     o[6 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents " + (7 + i * 2) + " 0 R >>";
     o[7 + i * 2] = "<< /Length " + st.length + " >>\nstream\n" + st + "\nendstream"

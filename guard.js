@@ -1,4 +1,5 @@
 "use strict";
+/*! (c) 2026 Black Stone. All rights reserved. */
 /* Runs before app.js, so it still works if app.js is broken. It protects data and repairs the app files; it cannot rewrite code. */
 (function () {
   var KEY = "budget_tracker_v1", GOOD = KEY + "_good", ERR = KEY + "_errors", booted = false;

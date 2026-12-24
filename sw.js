@@ -1,9 +1,10 @@
+/*! (c) 2026 Black Stone. All rights reserved. */
 /* Offline cache. VERSION is set automatically on every GitHub update. */
 const VERSION = "dev";
 const CACHE = "monthly-expenses-" + VERSION;
 const FILES = ["./", "index.html", "style.css", "app.js", "guard.js", "update.js", "help.js", "build.js", "manifest.webmanifest",
   "vendor/xlsx.full.min.js", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
-  "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
+  "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/black-stone.jpg"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
