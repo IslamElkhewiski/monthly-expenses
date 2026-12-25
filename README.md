@@ -5,7 +5,7 @@ Offline-capable budget tracker (works on phone and desktop). No server, no build
 ## Publish on GitHub Pages
 1. Create a new GitHub repository (public or private with Pages enabled).
 2. Upload **everything in this folder** (keep the `icons/` and `vendor/` folders) to the repository root.
-3. Settings -> Pages -> Source: "Deploy from a branch" -> Branch: `main` / `(root)` -> Save.
+3. Settings -> Pages -> Source: **GitHub Actions** (the workflow tests the app, then publishes it).
 4. Open `https://<your-username>.github.io/<repo-name>/` after about a minute.
 
 ## Install on the phone

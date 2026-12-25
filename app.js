@@ -93,11 +93,11 @@ function money(n) { return (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleStri
 function pm(n) { return (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
 function stamp() { var d = new Date(); return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }
 function mime(name) { return /\.pdf$/i.test(name) ? "application/pdf" : /\.xlsx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.json$/i.test(name) ? "application/json" : /\.csv$/i.test(name) ? "text/csv" : "application/octet-stream" }
-function dl(name, data) { var b = data instanceof Blob ? data : new Blob([data], { type: mime(name) }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 1500) }
+function dl(name, data) { var b = data instanceof Blob ? data : new Blob([data], { type: mime(name) }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 60000) }
 function RT(ym) { var r = (typeof S.rate === "number" ? S.rate : 13), ks = Object.keys(S.rates || {}).sort(); ks.forEach(function (k) { if (k <= ym) r = S.rates[k] }); return r }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] }) }
 function COL(k) { return COLS[k] || "#adb5bd" }
-function lat(t) { return String(t || "").replace(/[^\x20-\x7E]/g, "") }
+function lat(t) { return String(t || "").replace(/[\u00a0\u202f]/g, " ").replace(/[^\x20-\x7E]/g, "") }
 function esp(t) { return String(t).replace(/([\\()])/g, "\\$1") }
 function rgbf(h) { return [1, 3, 5].map(function (i) { return (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3) }).join(" ") }
 
@@ -132,7 +132,7 @@ function ask(msg, cb, anchorEl) {
 }
 function back() { setTimeout(function () { try { window.scrollTo(0, lastY) } catch (e) { } }, 60) }
 function confirmYes(useBack) { var f = pendingYes; hideConfirmations(); if (f) f(); if (useBack) back() }
-function confirmNo(useBack) { hideConfirmations(); render(); if (useBack) back() }
+function confirmNo(useBack) { smEditing = false; hideConfirmations(); render(); if (useBack) back() }
 $("icyes").onclick = function () { confirmYes(false) };
 $("icno").onclick = function () { confirmNo(false) };
 $("myes").onclick = function () { confirmYes(true) };
@@ -436,6 +436,7 @@ $("add").onclick = async function () {
     var o = S.entries.find(function (x) { return String(x.id) === String(EDIT) });
     if (!o) { resetForm(); return }
     ask("Save this change?\nBefore: " + money(o.amount) + (o.cat ? " [" + o.cat + "]" : "") + " (" + o.date + ")\nAfter: " + money(e.amount) + (e.cat ? " [" + e.cat + "]" : "") + " (" + e.date + ")", function () {
+      o = S.entries.find(function (x) { return String(x.id) === String(o.id) }); if (!o) { resetForm(); render(); return }
       var ov = money(o.amount) + " (" + o.date + ")";
       o.amount = e.amount; o.date = e.date; o.note = e.note; o.origNote = e.origNote; o.cat = e.cat; o.carry = e.carry;
       log("Edited " + ov + " to " + money(e.amount) + (e.cat ? " [" + e.cat + "]" : "") + " (" + e.date + ")");
@@ -505,8 +506,9 @@ $("rall").onclick = function () {
 };
 $("drsave").onclick = function () {
   var v = Math.round(parseFloat($("dr").value) * 100) / 100; if (!(v >= 0) || v > 1e6) { render(); return }
+  var mon = S.view;
   ask("Set the daily amount to $" + v + " starting from " + $("mlabel").textContent + "?\nEarlier months keep their old amount.", function () {
-    if (!S.rates) S.rates = {}; S.rates[S.view] = v; log("Daily amount set to $" + v + " from " + S.view); render(); showToast("Daily amount updated");
+    if (!S.rates) S.rates = {}; S.rates[mon] = v; log("Daily amount set to $" + v + " from " + mon); render(); showToast("Daily amount updated");
   }, $("drsave").parentNode);
 };
 $("stog").onclick = function () { var b = $("sbody"), open = b.style.display === "none"; b.style.display = open ? "block" : "none"; $("stog").textContent = open ? "Hide ▲" : "Show ▼" };
