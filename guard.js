@@ -2,7 +2,11 @@
 /*! (c) 2026 Black Stone. All rights reserved. */
 /* Runs before app.js, so it still works if app.js is broken. It protects data and repairs the app files; it cannot rewrite code. */
 (function () {
-  var KEY = "budget_tracker_v1", GOOD = KEY + "_good", ERR = KEY + "_errors", booted = false;
+  /* Each published copy (folder) keeps its own data. The old shared data is copied once and left untouched. */
+  var OLD = "budget_tracker_v1", KEY = OLD + ":" + location.pathname.replace(/[^/]*$/, "");
+  try { if (localStorage.getItem(KEY) === null) ["_good", "_prev", ""].forEach(function (s) { var v = localStorage.getItem(OLD + s); if (v !== null) localStorage.setItem(KEY + s, v) }) } catch (e) { }
+  window.STORE_KEY = KEY;
+  var GOOD = KEY + "_good", ERR = KEY + "_errors", booted = false;
   function get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }
   function set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } }
   function valid(t) { try { return Array.isArray(JSON.parse(t).entries) } catch (e) { return false } }
@@ -20,6 +24,8 @@
   }
   function snapshot() { var t = get(KEY); if (booted && t && valid(t)) set(GOOD, t) }
 
+  setInterval(snapshot, 60000);
+
   window.addEventListener("error", function (e) { note((e.message || "Error") + " @" + (e.lineno || "?")) });
   window.addEventListener("unhandledrejection", function (e) { note(e.reason) });
 
@@ -35,7 +41,7 @@
     fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw 0;
       var jobs = [];
-      if (self.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf("monthly-expenses-") === 0 }).map(function (n) { return caches.delete(n) })) }));
+      if (self.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf("monthly-expenses-" + new URL("./", location.href).href + "|") === 0 }).map(function (n) { return caches.delete(n) })) }));
       if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistration().then(function (g) { return g && g.unregister() }));
       return Promise.all(jobs).then(function () { location.reload() });
     }).catch(function () { say("The app could not start and there is no connection. Your data was not deleted.") });

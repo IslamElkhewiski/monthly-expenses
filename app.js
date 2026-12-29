@@ -7,7 +7,7 @@ window.addEventListener("error", function (ev) {
   b.textContent = "Error: " + (ev.message || "Unknown") + (ev.lineno ? " (line " + ev.lineno + ")" : "");
 });
 
-var KEY = "budget_tracker_v1";
+var KEY = window.STORE_KEY || "budget_tracker_v1";
 var DRE = /^\d{4}-\d\d-\d\d$/, MRE = /^\d{4}-\d\d$/;
 var S = {}, sign = -1, view = new Date(), EDIT = null, CAT = "";
 var OK = true, CLOUD = null, CL = "connecting", DIRTY = false, AR = /[\u0600-\u06FF]/;
@@ -91,7 +91,7 @@ function $(i) { return document.getElementById(i) }
 function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") }
 function money(n) { return (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
 function pm(n) { return (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
-function stamp() { var d = new Date(); return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }
+function stamp() { var d = new Date(); return d.toLocaleDateString("en-US") + " " + d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) }
 function mime(name) { return /\.pdf$/i.test(name) ? "application/pdf" : /\.xlsx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.json$/i.test(name) ? "application/json" : /\.csv$/i.test(name) ? "text/csv" : "application/octet-stream" }
 function dl(name, data) { var b = data instanceof Blob ? data : new Blob([data], { type: mime(name) }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 60000) }
 function RT(ym) { var r = (typeof S.rate === "number" ? S.rate : 13), ks = Object.keys(S.rates || {}).sort(); ks.forEach(function (k) { if (k <= ym) r = S.rates[k] }); return r }
@@ -308,7 +308,7 @@ function drawCats() {
   $("note").placeholder = (CAT === "Other" && sign < 0) ? "What did you buy? Arabic is OK, it will be translated" : "Note (optional)";
 }
 function setSign(s) { sign = s; $("bm").className = s < 0 ? "on m" : ""; $("bp").className = s > 0 ? "on p" : "p"; $("bc").className = s === 0 ? "on c" : "c"; drawCats() }
-function resetForm() { EDIT = null; $("fh").textContent = "New entry"; $("amt").value = ""; $("note").value = ""; CAT = ""; $("add").textContent = "Add"; $("add").disabled = false; $("cx").style.display = "none"; drawCats() }
+function resetForm() { if (EDIT !== null) $("date").value = autoDate; if (sign === 0) setSign(-1); EDIT = null; $("fh").textContent = "New entry"; $("amt").value = ""; $("note").value = ""; CAT = ""; $("add").textContent = "Add"; $("add").disabled = false; $("cx").style.display = "none"; drawCats() }
 
 $("prev").onclick = function () { view.setMonth(view.getMonth() - 1); render() };
 $("next").onclick = function () { view.setMonth(view.getMonth() + 1); render() };
@@ -390,7 +390,7 @@ function isBadTranslation(orig, tr) {
   return false;
 }
 async function webTranslateAr(t) {
-  var q = cleanArQuery(t) || String(t || "").trim();
+  var q = String(t || "").replace(/[\u064B-\u065F\u0670]/g, "").trim(); /* send real spelling */
   try {
     var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(q) + "&langpair=ar|en";
     var resp = await withTimeout(fetch(url), 7000, "web");
@@ -423,15 +423,16 @@ async function translateAr(t) {
 $("add").onclick = async function () {
   var a = Math.round(parseFloat($("amt").value) * 100) / 100;
   if (!(a > 0) || a > 1e9) { sayA(a > 1e9 ? "That amount is too large." : "Type an amount first."); return }
-  var origNote = $("note").value.trim(), nt = origNote, b = $("add"), lbl = b.textContent;
+  var s0 = sign, c0 = CAT, d0 = $("date").value, ed0 = EDIT, origNote = $("note").value.trim(), nt = origNote, b = $("add"), lbl = b.textContent;
   if (sign < 0 && CAT === "Other" && AR.test(nt)) {
     b.disabled = true; b.textContent = "Translating...";
     var tr = await translateAr(nt);
     b.disabled = false; b.textContent = lbl;
     if (tr.text) { nt = tr.text; $("note").value = nt; sayA("Translated: " + nt + " (" + origNote + ")") } else { sayA("Could not translate (" + tr.err + "). Saved as typed.", 6000) }
   }
-  var dateV = $("date").value; if (!validDate(dateV)) dateV = iso(new Date());
-  var isC = sign === 0, e = { id: uid(), date: dateV, amount: isC ? (CAT === "Surplus" ? a : -a) : sign * a, note: nt, origNote: origNote, at: stamp(), cat: isC ? "Carry-in" : (sign < 0 ? CAT : ""), carry: isC };
+  var dateV = d0; if (!validDate(dateV)) dateV = iso(new Date());
+  if (EDIT !== ed0) return; /* the form changed while translating */
+  var isC = s0 === 0, e = { id: uid(), date: dateV, amount: isC ? (c0 === "Surplus" ? a : -a) : s0 * a, note: nt, origNote: origNote, at: stamp(), cat: isC ? "Carry-in" : (s0 < 0 ? c0 : ""), carry: isC };
   if (EDIT !== null) {
     var o = S.entries.find(function (x) { return String(x.id) === String(EDIT) });
     if (!o) { resetForm(); return }
@@ -882,10 +883,10 @@ $("pdate").value = autoDate;
 ["pamt", "pnote"].forEach(function (i) { $(i).addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("padd").click() } }) });
 $("padd").onclick = async function () {
   var a = Math.round(parseFloat($("pamt").value) * 100) / 100; if (!(a > 0) || a > 1e9) { sayP(a > 1e9 ? "That amount is too large." : "Type an amount first."); return }
-  var nt = $("pnote").value.trim();
+  var nt = $("pnote").value.trim(), c0 = PCAT, d0 = $("pdate").value;
   if (AR.test(nt)) { var bb = $("padd"); bb.disabled = true; bb.textContent = "Translating..."; var tr = await translateAr(nt); bb.disabled = false; bb.textContent = "Add monthly"; if (tr.text) { nt = tr.text } else { sayP("Could not translate (" + tr.err + "). Saved as typed.") } }
-  var dateV = $("pdate").value; if (!validDate(dateV)) dateV = iso(new Date());
-  var x = { id: uid(), date: dateV, amount: a, cat: PCAT || "Other", note: nt, at: stamp() };
+  var dateV = d0; if (!validDate(dateV)) dateV = iso(new Date());
+  var x = { id: uid(), date: dateV, amount: a, cat: c0 || "Other", note: nt, at: stamp() };
   if (!S.pays) S.pays = []; S.pays.push(x); log("Monthly " + pm(a) + " [" + x.cat + "]" + (x.note ? " " + x.note : "") + " on " + x.date);
   $("pamt").value = ""; $("pnote").value = ""; PCAT = ""; drawP(); gotoMonthOf(x.date); openRec("p"); render();
 };
