@@ -34,7 +34,7 @@ with sync_playwright() as p:
     with page.expect_download():
         page.click("#xxl")
     page.reload()  # takes a good snapshot
-    page.evaluate("""() => { const set = Storage.prototype.setItem; set.call(localStorage, 'budget_tracker_v1', '{broken');
+    page.evaluate("""() => { const set = Storage.prototype.setItem; set.call(localStorage, KEY, '{broken');
         Storage.prototype.setItem = () => {}; }""")  # stop the app from re-saving while leaving
     page.reload()
     page.click("#ltog")
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     other = page.context.new_page()
     other.goto("http://127.0.0.1:8765/")
     other.evaluate("() => { S.entries = []; S.ver = 0; flushSave(true); }")
-    assert page.evaluate("() => JSON.parse(localStorage.getItem('budget_tracker_v1')).entries.length") == 1, "old window erased data"
+    assert page.evaluate("() => JSON.parse(localStorage.getItem(KEY)).entries.length") == 1, "old window erased data"
     page.evaluate("() => { S.entries[0].note = 'Charger'; S.entries[0].origNote = 'شاحن'; log('t'); }")
     text = page.evaluate("() => mk()")
     page.click("#htog")
@@ -60,6 +60,17 @@ with sync_playwright() as p:
         assert page.is_visible(body), body + " does not open"
         page.click(button)
         assert not page.is_visible(body), body + " does not close"
+    # leaving edit mode must not keep the old date or the carry-in mode
+    today = page.input_value("#date")
+    page.evaluate("() => { EDIT = 'x'; setSign(0); $('date').value = '2020-01-01'; resetForm(); }")
+    assert page.input_value("#date") == today and page.evaluate("() => sign") == -1, "edit mode leaks"
+    # data saved by the previous version is carried over and kept
+    old = browser.new_context(service_workers="block").new_page()
+    old.add_init_script("""if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('budget_tracker_v1',
+        JSON.stringify({entries: [{id: '1', date: '2026-12-01', amount: -4}]})); }""")
+    old.goto("http://127.0.0.1:8765/")
+    assert old.evaluate("() => S.entries.length") == 1, "old data was not carried over"
+    assert old.evaluate("() => localStorage.getItem('budget_tracker_v1') !== null"), "old data removed"
     assert not errors, errors
     browser.close()
 server.shutdown()
