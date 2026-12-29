@@ -1,0 +1,39 @@
+name: Test and publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.63.0 && playwright install --with-deps chromium
+      - run: python tests/test_app.py
+      - name: Stamp version and collect site files
+        run: |
+          N=${{ github.run_number }}
+          AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "self.BUILD = { n: $N, at: \"$AT\" };" > build.js
+          echo "{ \"n\": $N, \"at\": \"$AT\" }" > version.json
+          sed -i "s/const VERSION = \"dev\"/const VERSION = \"v$N\"/" sw.js
+          mkdir _site
+          cp -r index.html style.css app.js guard.js update.js help.js build.js sw.js version.json manifest.webmanifest icons vendor _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: pages
+        uses: actions/deploy-pages@v4
