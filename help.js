@@ -18,7 +18,8 @@
       ["Del", "Trash: delete a record. It asks you first."]]],
     ["Reports", [
       ["#xpdf", "A monthly report to read or send. First choose All together, Daily or Monthly."],
-      ["#xxl", "The same report as an Excel file."]]],
+      ["#xxl", "The same report as an Excel file."],
+      ["#yrpdf", "A full 12-month Annual report as PDF (also available as Excel or Print)."]]],
     ["Protect your data (important)", [
       ["#bk", "A text copy to keep in Notes. Do it every week."],
       ["#bjson", "A file copy. Keep it in iCloud or Drive."],
@@ -61,7 +62,7 @@
 /* Collapsible cards. If this code never runs, every section added here simply stays visible. */
 (function () {
   [["ltog", "rbody", "rec", "Records"], ["ttog", "tsec", "tot", "Month totals"], ["ctog", "csec", "stat", "Statistics"],
-   ["rptog", "rpsec", "rep", "Reports"], ["stog", "sbody", "set", "Settings"], ["htog", "hbody", "log", "History log"]].forEach(function (f) {
+   ["rptog", "rpsec", "rep", "Reports"], ["yrtog", "yrsec", "yr", "Annual report"], ["stog", "sbody", "set", "Settings"], ["htog", "hbody", "log", "History log"]].forEach(function (f) {
     var btn = document.getElementById(f[0]), body = document.getElementById(f[1]);
     if (!btn || !body) return;
     var card = btn.closest(".card"), head = btn.parentNode, own = !btn.onclick;
@@ -77,4 +78,6 @@
   /* A save message must never stay hidden inside a closed card */
   var msg = document.getElementById("xmsg"), box = document.getElementById("rpsec");
   if (msg && box) new MutationObserver(function () { if (msg.style.display !== "none") box.style.display = "block" }).observe(msg, { attributes: true, childList: true });
+  var ymsg = document.getElementById("yrmsg"), ybox = document.getElementById("yrsec");
+  if (ymsg && ybox) new MutationObserver(function () { if (ymsg.style.display !== "none") ybox.style.display = "block" }).observe(ymsg, { attributes: true, childList: true });
 })();
