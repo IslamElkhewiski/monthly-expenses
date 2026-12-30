@@ -785,7 +785,7 @@ function secDaily(T, L) {
     ST("Last month (" + (carry === 0 ? "none" : (defl ? "deficit" : "surplus")) + ")", "carried into this month", pm(carry), false),
     ST("This month balance", rate + " x " + L.days + " days", pm(L.bud), true),
     ST("Spent this month", "daily spending + debt", pm(L.sp), false));
-  if (L.ct["Previous debt"]) T.push(ST("Previous debt", "included in spent", pm(L.ct["Previous debt"]), true));
+  if (L.ct["Previous debt"]) T.push(ST("Previous debt", "from earlier month, in spent", pm(L.ct["Previous debt"]), true));
   if (L.dp) T.push(ST("Deposits", "added this month", pm(L.dp), true));
   T.push(ST("Left for this month", "balance - spent", pm(left), false, true), ST("FINAL TOTAL", "last month + left", pm(L.rem), false, true), { t: "", h: 8 }, { t: "Daily spending (dashed = " + rate + " per day)", b: 1, gap: 4 }, { days: dayArr(L), budget: rate, h: 114 });
   var names = CATS.slice(); L.ck.forEach(function (k) { if (names.indexOf(k) < 0) names.push(k) });
@@ -804,8 +804,9 @@ function secPay(T, L) {
   if (!L.ps.length) T.push({ t: "No records" }); T.push({ t: "", h: 14 });
 }
 function secAll(T, L) {
-  var ds = -L.sp, tot = r2(ds + L.pt);
-  T.push({ t: "EVERYTHING THIS MONTH", sec: 1, h: 28 }, { boxes: [{ l: "Daily expenses", v: pm(ds), col: "#9f1239" }, { l: "Monthly", v: pm(L.pt), col: "#f59f00" }, { l: "Everything", v: pm(tot), col: "#12a36b" }], h: 72 }, { t: "", h: 6 });
+  var ds = -L.sp, tot = r2(ds + L.pt), debt = L.ct["Previous debt"] ? -L.ct["Previous debt"] : 0;
+  T.push({ t: "EVERYTHING THIS MONTH", sec: 1, h: 28 }, { boxes: [{ l: debt ? "Daily (incl. previous debt)" : "Daily expenses", v: pm(ds), col: "#9f1239" }, { l: "Monthly", v: pm(L.pt), col: "#f59f00" }, { l: "Everything", v: pm(tot), col: "#12a36b" }], h: 72 }, { t: "", h: 6 });
+  if (debt) T.push({ t: "Previous debt (from an earlier month): " + pm(debt) + " - included in Daily", b: 1, h: 20 });
   if (tot > 0) { T.push({ stack: [{ p: ds / tot, col: "#d4647f" }, { p: L.pt / tot, col: "#f59f00" }], h: 24 }, { bar: 1, pct: ds / tot * 100, col: "#d4647f", label: "Daily", right: Math.round(ds / tot * 100) + "%  " + pm(ds), h: 20 }, { bar: 1, pct: L.pt / tot * 100, col: "#f59f00", label: "Monthly", right: Math.round(L.pt / tot * 100) + "%  " + pm(L.pt), h: 20 }, { t: "", h: 14 }) }
 }
 
@@ -843,7 +844,7 @@ function yearData() {
   }
   return { Y: Y, months: months, total: ["TOTAL"].concat(t), dc: dc, pc: pc };
 }
-$("ypdf").onclick = function () {
+if ($("ypdf")) $("ypdf").onclick = function () {
   var D = yearData(), t = D.total, T = [{ t: "YEAR " + D.Y, sec: 1, h: 28 }, { boxes: [{ l: "Daily expenses", v: pm(t[1]), col: "#9f1239" }, { l: "Monthly", v: pm(t[2]), col: "#f59f00" }, { l: "Everything", v: pm(t[3]), col: "#12a36b" }], h: 72 }, { t: "Deposits this year: " + pm(t[4]), h: 20 }, { row: ["Month", "Daily", "Monthly", "Total"], hdr: 1, h: 22 }];
   D.months.concat([t]).forEach(function (m, i) { T.push({ row: [m[0], pm(m[1]), pm(m[2]), pm(m[3])], zebra: i % 2 === 1, h: 19 }) });
   [["Daily by category", D.dc, COL], ["Monthly by category", D.pc, function (k) { return PCOL[k] || "#868e96" }]].forEach(function (g) {
@@ -851,7 +852,7 @@ $("ypdf").onclick = function () {
   });
   saveFile("Monthly_Expenses_" + D.Y + "_year.pdf", new Blob([makePdf(T, "Monthly Expenses", "Yearly report " + D.Y)], { type: "application/pdf" }));
 };
-$("yxl").onclick = async function () {
+if ($("yxl")) $("yxl").onclick = async function () {
   if (!(await loadXlsx())) { xm("Excel library not loaded."); return }
   var D = yearData(), w = XLSX.utils.book_new(), W = function (n, a) { XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet(a), n) };
   W("By month", [["Month", "Daily", "Monthly", "Total", "Deposits"]].concat(D.months, [D.total]));
@@ -885,7 +886,7 @@ $("xxl").onclick = async function () {
   var w = XLSX.utils.book_new(), W = function (n, a) { XLSX.utils.book_append_sheet(w, A(a), n) };
   if (TAB === "a") W("Totals", [["Daily expenses", -L.sp], ["Monthly", L.pt], ["Everything this month", r2(-L.sp + L.pt)]]);
   if (TAB !== "p") {
-    W("Daily summary", [["Month", L.label, ""], ["Item", "How", "Amount"], ["Last month (" + (L.op === 0 ? "none" : (L.op < 0 ? "deficit" : "surplus")) + ")", "carried into this month", L.op], ["This month balance", L.rate + " x " + L.days + " days", L.bud], ["Spent this month", "daily spending + debt", L.sp], ["Previous debt", "included in spent", L.ct["Previous debt"] || 0], ["Deposits", "added this month", L.dp], ["Left for this month", "balance - spent + deposits", r2(L.bud + L.sp + L.dp)], ["FINAL TOTAL", "last month + left", L.rem]]);
+    W("Daily summary", [["Month", L.label, ""], ["Item", "How", "Amount"], ["Last month (" + (L.op === 0 ? "none" : (L.op < 0 ? "deficit" : "surplus")) + ")", "carried into this month", L.op], ["This month balance", L.rate + " x " + L.days + " days", L.bud], ["Spent this month", "daily spending + debt", L.sp], ["Previous debt", "from earlier month, in spent", L.ct["Previous debt"] || 0], ["Deposits", "added this month", L.dp], ["Left for this month", "balance - spent + deposits", r2(L.bud + L.sp + L.dp)], ["FINAL TOTAL", "last month + left", L.rem]]);
     W("Daily by category", [["Category", "Spent"]].concat(L.ck.map(function (k) { return [k, -L.ct[k]] })));
     W("Daily entries", [["Date", "Type", "Amount", "Category", "Note"]].concat(rows.map(function (e) { return [e.date, e.carry ? label(e) : (e.amount < 0 ? "Spend" : "Deposit"), e.amount, e.cat || "", en(e.note || "")] })));
   }
