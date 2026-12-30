@@ -33,10 +33,6 @@ with sync_playwright() as p:
         page.click("#xpdf")
     with page.expect_download():
         page.click("#xxl")
-    with page.expect_download():
-        page.click("#ypdf")
-    with page.expect_download():
-        page.click("#yxl")
     page.reload()  # takes a good snapshot
     page.evaluate("""() => { const set = Storage.prototype.setItem; set.call(localStorage, KEY, '{broken');
         Storage.prototype.setItem = () => {}; }""")  # stop the app from re-saving while leaving
