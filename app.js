@@ -31,7 +31,7 @@ var SVG = {
   "Del": '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>'
 };
 var ICONP = { "Rent": SVG["Rent"], "Bills": SVG["Bills"], "Laundry": SVG["Laundry"], "Barber": SVG["Barber"], "Other": SVG["Other"] }, PCAT = "", TAB = "a";
-var COLS = { "Previous debt": "#be123c", "Grocery": "#2b8a3e", "Cleaning": "#1c7ed6", "Coffee/Cafe": "#d9822b", "Clothes": "#f1c40f", "Other": "#868e96", "No category": "#adb5bd" };
+var COLS = { "Grocery": "#2b8a3e", "Cleaning": "#1c7ed6", "Coffee/Cafe": "#d9822b", "Clothes": "#f1c40f", "Other": "#868e96", "No category": "#adb5bd" };
 var ICON = { "Grocery": SVG["Grocery"], "Cleaning": SVG["Cleaning"], "Coffee/Cafe": SVG["Coffee/Cafe"], "Clothes": SVG["Clothes"], "Other": SVG["Other"], "No category": SVG["No category"], "Deficit": SVG["Deficit"], "Surplus": SVG["Surplus"] };
 var PCOL = { "Rent": "#1c7ed6", "Bills": "#f59f00", "Laundry": "#12b886", "Barber": "#e0708c", "Other": "#868e96" };
 var LAST = null, DET = false, OBS = "d", TR = {}, TRF = "", saveTimer = null, QRY = "";
@@ -202,7 +202,6 @@ function computeCarryOver(y, m, pre, cin) {
   return r2(op + cin);
 }
 
-function label(e) { return e.carry ? (e.amount < 0 ? "Previous debt" : "Previous surplus") : e.cat }
 function matchQ(x) {
   if (!QRY) return true;
   var hay = (String(x.note || "") + " " + String(x.origNote || "") + " " + String(x.cat || "") + " " + x.date + " " + Math.abs(x.amount).toFixed(2)).toLowerCase();
@@ -222,10 +221,10 @@ function render() {
       return String(b.id).localeCompare(String(a.id));
     });
     es.forEach(function (e) {
-      if (e.carry && e.amount > 0) cin += e.amount; else if (e.amount < 0) sp += e.amount; else dp += e.amount;
+      if (e.carry) cin += e.amount; else if (e.amount < 0) sp += e.amount; else dp += e.amount;
       if (!matchQ(e)) return;
       var noteDisp = e.note ? (e.origNote && e.origNote !== e.note ? esc(e.note) + " (" + esc(e.origNote) + ")" : esc(e.note)) : "";
-      h += '<div class="it"><div><span class="a ' + (e.amount < 0 ? 'n' : 'p') + '">' + (e.amount > 0 ? "+" : "") + money(e.amount) + '</span><small>' + esc(e.date) + (e.cat ? " · " + esc(label(e)) : "") + (noteDisp ? " · " + noteDisp : "") + '</small>' + (e.at ? '<small>Recorded ' + esc(e.at) + '</small>' : '') + '</div><span style="display:flex;gap:2px"><button data-e="' + esc(e.id) + '" aria-label="Edit entry">' + SVG["Edit"] + '</button><button data-d="' + esc(e.id) + '" aria-label="Delete entry">' + SVG["Del"] + '</button></span></div>';
+      h += '<div class="it"><div><span class="a ' + (e.amount < 0 ? 'n' : 'p') + '">' + (e.amount > 0 ? "+" : "") + money(e.amount) + '</span><small>' + esc(e.date) + (e.cat ? " · " + esc(e.cat) : "") + (noteDisp ? " · " + noteDisp : "") + '</small>' + (e.at ? '<small>Recorded ' + esc(e.at) + '</small>' : '') + '</div><span style="display:flex;gap:2px"><button data-e="' + esc(e.id) + '" aria-label="Edit entry">' + SVG["Edit"] + '</button><button data-d="' + esc(e.id) + '" aria-label="Delete entry">' + SVG["Del"] + '</button></span></div>';
     });
     sp = r2(sp); dp = r2(dp); cin = r2(cin);
     var op = computeCarryOver(y, m, pre, cin);
@@ -243,7 +242,7 @@ function render() {
       $("perday").textContent = rem > 0 ? money(rem / left) + "/day" : "Over limit";
     } else { $("pdrow").style.display = "none" }
     var ct = {}, ck = [];
-    es.forEach(function (e) { if (e.amount < 0) { var k = e.carry ? "Previous debt" : (e.cat || "No category"); if (ct[k] === undefined) { ct[k] = 0; ck.push(k) } ct[k] += e.amount } });
+    es.forEach(function (e) { if (e.amount < 0 && !e.carry) { var k = e.cat || "No category"; if (ct[k] === undefined) { ct[k] = 0; ck.push(k) } ct[k] += e.amount } });
     ck.forEach(function (k) { ct[k] = r2(ct[k]) });
     ck.sort(function (a, b) { return ct[a] - ct[b] });
     $("list").innerHTML = h || '<div style="color:var(--mut);font-size:14px">' + (QRY ? "No matches." : "No entries yet.") + '</div>';
@@ -304,7 +303,7 @@ function drawStats() {
 function drawCats() {
   var CL2 = sign === 0 ? ["Deficit", "Surplus"] : CATS;
   if (sign === 0 && !CAT) CAT = "Deficit";
-  $("cats").innerHTML = CL2.map(function (c) { return '<button class="chip' + (c === CAT ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || "") + " " + esc(c === "Deficit" ? "Debt" : c) + '</button>' }).join("");
+  $("cats").innerHTML = CL2.map(function (c) { return '<button class="chip' + (c === CAT ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || "") + " " + esc(c) + '</button>' }).join("");
   $("cats").style.display = sign <= 0 ? "flex" : "none";
   $("note").placeholder = (CAT === "Other" && sign < 0) ? "What did you buy? Arabic is OK, it will be translated" : "Note (optional)";
 }
@@ -425,7 +424,7 @@ $("add").onclick = async function () {
   var a = Math.round(parseFloat($("amt").value) * 100) / 100;
   if (!(a > 0) || a > 1e9) { sayA(a > 1e9 ? "That amount is too large." : "Type an amount first."); return }
   var s0 = sign, c0 = CAT, d0 = $("date").value, ed0 = EDIT, origNote = $("note").value.trim(), nt = origNote, b = $("add"), lbl = b.textContent;
-  if (AR.test(nt)) {
+  if (sign < 0 && CAT === "Other" && AR.test(nt)) {
     b.disabled = true; b.textContent = "Translating...";
     var tr = await translateAr(nt);
     b.disabled = false; b.textContent = lbl;
@@ -466,7 +465,7 @@ $("list").onclick = function (ev) {
     var ed = edBtn.getAttribute("data-e");
     var e2 = S.entries.find(function (e) { return String(e.id) === String(ed) });
     if (e2) {
-      $("etab").querySelector('[data-m="d"]').click(); EDIT = e2.id; sign = e2.carry ? 0 : (e2.amount < 0 ? -1 : 1);
+      EDIT = e2.id; sign = e2.carry ? 0 : (e2.amount < 0 ? -1 : 1);
       $("amt").value = Math.abs(e2.amount); $("date").value = e2.date; $("note").value = e2.origNote || e2.note || "";
       CAT = e2.carry ? (e2.amount < 0 ? "Deficit" : "Surplus") : (e2.cat || "");
       setSign(sign); $("add").textContent = "Save changes"; $("cx").style.display = "block"; $("fh").textContent = "Edit entry";
@@ -784,14 +783,13 @@ function secDaily(T, L) {
   T.push({ t: "DAILY EXPENSES (" + rate + " per day)", sec: 1, h: 28 }, { boxes: [{ l: "Spent this month", v: pm(L.sp), col: "#e5484d" }, { l: carry === 0 ? "From last month" : (defl ? "Deficit from last month" : "Surplus from last month"), v: pm(carry), col: defl ? "#e8590c" : "#12a36b" }, { l: L.rem < 0 ? "FINAL TOTAL (deficit)" : "FINAL TOTAL", v: pm(L.rem), col: L.rem < 0 ? "#e5484d" : "#12a36b" }], h: 72 }, { t: "", h: 6 }, { st: ["Item", "How", "Amount"], hdr: 1, h: 22 },
     ST("Last month (" + (carry === 0 ? "none" : (defl ? "deficit" : "surplus")) + ")", "carried into this month", pm(carry), false),
     ST("This month balance", rate + " x " + L.days + " days", pm(L.bud), true),
-    ST("Spent this month", "daily spending + debt", pm(L.sp), false));
-  if (L.ct["Previous debt"]) T.push(ST("Previous debt", "from earlier month, in spent", pm(L.ct["Previous debt"]), true));
+    ST("Spent this month", "daily spending only", pm(L.sp), false));
   if (L.dp) T.push(ST("Deposits", "added this month", pm(L.dp), true));
   T.push(ST("Left for this month", "balance - spent", pm(left), false, true), ST("FINAL TOTAL", "last month + left", pm(L.rem), false, true), { t: "", h: 8 }, { t: "Daily spending (dashed = " + rate + " per day)", b: 1, gap: 4 }, { days: dayArr(L), budget: rate, h: 114 });
   var names = CATS.slice(); L.ck.forEach(function (k) { if (names.indexOf(k) < 0) names.push(k) });
   T.push({ t: "Spending by category", b: 1, gap: 4 }); catBars(T, names.map(function (k) { return { k: k, v: L.ct[k] ? -L.ct[k] : 0 } }).sort(function (a, b) { return b.v - a.v }), COL);
   T.push({ t: "", h: 8 }, { t: "Records", b: 1, gap: 4 }, HDR());
-  L.es.slice().reverse().forEach(function (e, i) { T.push(ROW(e.date, e.carry ? label(e) : (e.amount > 0 ? "Deposit" : (e.cat || "-")), en(e.note || e.origNote || ""), pm(e.amount), i % 2 === 1)) });
+  L.es.slice().reverse().forEach(function (e, i) { T.push(ROW(e.date, e.carry ? "Carry-in" : (e.amount > 0 ? "Deposit" : (e.cat || "-")), en(e.note || e.origNote || ""), pm(e.amount), i % 2 === 1)) });
   if (!L.es.length) T.push({ t: "No records" }); T.push({ t: "", h: 14 });
 }
 function secPay(T, L) {
@@ -804,22 +802,21 @@ function secPay(T, L) {
   if (!L.ps.length) T.push({ t: "No records" }); T.push({ t: "", h: 14 });
 }
 function secAll(T, L) {
-  var ds = -L.sp, tot = r2(ds + L.pt), debt = L.ct["Previous debt"] ? -L.ct["Previous debt"] : 0;
-  T.push({ t: "EVERYTHING THIS MONTH", sec: 1, h: 28 }, { boxes: [{ l: debt ? "Daily (incl. previous debt)" : "Daily expenses", v: pm(ds), col: "#9f1239" }, { l: "Monthly", v: pm(L.pt), col: "#f59f00" }, { l: "Everything", v: pm(tot), col: "#12a36b" }], h: 72 }, { t: "", h: 6 });
-  if (debt) T.push({ t: "Previous debt (from an earlier month): " + pm(debt) + " - included in Daily", b: 1, h: 20 });
+  var ds = -L.sp, tot = r2(ds + L.pt);
+  T.push({ t: "EVERYTHING THIS MONTH", sec: 1, h: 28 }, { boxes: [{ l: "Daily expenses", v: pm(ds), col: "#9f1239" }, { l: "Monthly", v: pm(L.pt), col: "#f59f00" }, { l: "Everything", v: pm(tot), col: "#12a36b" }], h: 72 }, { t: "", h: 6 });
   if (tot > 0) { T.push({ stack: [{ p: ds / tot, col: "#d4647f" }, { p: L.pt / tot, col: "#f59f00" }], h: 24 }, { bar: 1, pct: ds / tot * 100, col: "#d4647f", label: "Daily", right: Math.round(ds / tot * 100) + "%  " + pm(ds), h: 20 }, { bar: 1, pct: L.pt / tot * 100, col: "#f59f00", label: "Monthly", right: Math.round(L.pt / tot * 100) + "%  " + pm(L.pt), h: 20 }, { t: "", h: 14 }) }
 }
 
 $("bpdf").onclick = async function () {
   await prep({ es: S.entries, ps: S.pays || [] });
   var T = [], ms = {};
-  S.entries.forEach(function (e) { var k = e.date.slice(0, 7); ms[k] = ms[k] || { d: 0, m: 0 }; if (e.amount < 0) ms[k].d -= e.amount });
+  S.entries.forEach(function (e) { var k = e.date.slice(0, 7); ms[k] = ms[k] || { d: 0, m: 0 }; if (e.amount < 0 && !e.carry) ms[k].d -= e.amount });
   (S.pays || []).forEach(function (x) { var k = x.date.slice(0, 7); ms[k] = ms[k] || { d: 0, m: 0 }; ms[k].m += x.amount });
   T.push({ t: "SUMMARY BY MONTH", sec: 1, h: 28 }, { row: ["Month", "Daily", "Monthly", "Total"], hdr: 1, h: 22 });
   Object.keys(ms).sort().forEach(function (k, i) { T.push({ row: [k, pm(r2(ms[k].d)), pm(r2(ms[k].m)), pm(r2(ms[k].d + ms[k].m))], zebra: i % 2 === 1, h: 19 }) });
   if (!Object.keys(ms).length) T.push({ t: "No records" });
   T.push({ t: "", h: 12 }, { t: "ALL DAILY RECORDS", sec: 1, h: 28 }, HDR());
-  S.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1 }).forEach(function (e, i) { T.push(ROW(e.date, e.carry ? label(e) : (e.amount > 0 ? "Deposit" : (e.cat || "-")), en(e.note || e.origNote || ""), pm(e.amount), i % 2 === 1)) });
+  S.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1 }).forEach(function (e, i) { T.push(ROW(e.date, e.carry ? "Carry-in" : (e.amount > 0 ? "Deposit" : (e.cat || "-")), en(e.note || e.origNote || ""), pm(e.amount), i % 2 === 1)) });
   T.push({ t: "", h: 12 }, { t: "ALL MONTHLY RECORDS", sec: 1, h: 28 }, HDR());
   (S.pays || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1 }).forEach(function (x, i) { T.push(ROW(x.date, x.cat, en(x.note || ""), pm(x.amount), i % 2 === 1)) });
   await saveFile("Monthly_Expenses_backup_" + iso(new Date()) + ".pdf", new Blob([makePdf(T, "Monthly Expenses", "Full backup - " + lat(stamp()))], { type: "application/pdf" }));
@@ -831,34 +828,6 @@ $("xpdf").onclick = async function () {
   var L = LAST; await prep(L); var T = [];
   if (TAB === "a") secAll(T, L); if (TAB !== "p") secDaily(T, L); if (TAB !== "d") secPay(T, L);
   saveFile("Monthly_Expenses_" + S.view + "_" + RFILE[TAB] + ".pdf", new Blob([makePdf(T, "Monthly Expenses", lat(L.label) + "  -  " + RNAME[TAB])], { type: "application/pdf" }));
-};
-/* Yearly report for the year of the open month */
-function yearData() {
-  var Y = String(view.getFullYear()), inY = function (x) { return x.date.slice(0, 4) === Y };
-  var es = S.entries.filter(inY), ps = (S.pays || []).filter(inY), months = [], dc = {}, pc = {}, t = [0, 0, 0, 0];
-  for (var i = 1; i <= 12; i++) {
-    var k = Y + "-" + String(i).padStart(2, "0"), d = 0, p = 0, dep = 0;
-    es.forEach(function (e) { if (e.date.indexOf(k) !== 0 || (e.carry && e.amount > 0)) return; if (e.amount < 0) { d -= e.amount; var c = e.carry ? "Previous debt" : (e.cat || "No category"); dc[c] = r2((dc[c] || 0) - e.amount) } else dep += e.amount });
-    ps.forEach(function (x) { if (x.date.indexOf(k) === 0) { p += x.amount; pc[x.cat] = r2((pc[x.cat] || 0) + x.amount) } });
-    var row = [r2(d), r2(p), r2(d + p), r2(dep)]; row.forEach(function (v, j) { t[j] = r2(t[j] + v) }); months.push([k].concat(row));
-  }
-  return { Y: Y, months: months, total: ["TOTAL"].concat(t), dc: dc, pc: pc };
-}
-if ($("ypdf")) $("ypdf").onclick = function () {
-  var D = yearData(), t = D.total, T = [{ t: "YEAR " + D.Y, sec: 1, h: 28 }, { boxes: [{ l: "Daily expenses", v: pm(t[1]), col: "#9f1239" }, { l: "Monthly", v: pm(t[2]), col: "#f59f00" }, { l: "Everything", v: pm(t[3]), col: "#12a36b" }], h: 72 }, { t: "Deposits this year: " + pm(t[4]), h: 20 }, { row: ["Month", "Daily", "Monthly", "Total"], hdr: 1, h: 22 }];
-  D.months.concat([t]).forEach(function (m, i) { T.push({ row: [m[0], pm(m[1]), pm(m[2]), pm(m[3])], zebra: i % 2 === 1, h: 19 }) });
-  [["Daily by category", D.dc, COL], ["Monthly by category", D.pc, function (k) { return PCOL[k] || "#868e96" }]].forEach(function (g) {
-    T.push({ t: "", h: 10 }, { t: g[0], b: 1, gap: 4 }); catBars(T, Object.keys(g[1]).map(function (k) { return { k: k, v: g[1][k] } }).sort(function (a, b) { return b.v - a.v }), g[2]);
-  });
-  saveFile("Monthly_Expenses_" + D.Y + "_year.pdf", new Blob([makePdf(T, "Monthly Expenses", "Yearly report " + D.Y)], { type: "application/pdf" }));
-};
-if ($("yxl")) $("yxl").onclick = async function () {
-  if (!(await loadXlsx())) { xm("Excel library not loaded."); return }
-  var D = yearData(), w = XLSX.utils.book_new(), W = function (n, a) { XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet(a), n) };
-  W("By month", [["Month", "Daily", "Monthly", "Total", "Deposits"]].concat(D.months, [D.total]));
-  W("Daily by category", [["Category", "Spent"]].concat(Object.keys(D.dc).map(function (k) { return [k, D.dc[k]] }), [["TOTAL", D.total[1]]]));
-  W("Monthly by category", [["Category", "Paid"]].concat(Object.keys(D.pc).map(function (k) { return [k, D.pc[k]] }), [["TOTAL", D.total[2]]]));
-  saveFile("Monthly_Expenses_" + D.Y + "_year.xlsx", XLSX.write(w, { bookType: "xlsx", type: "array" }));
 };
 var XL_P = null;
 function loadXlsx() {
@@ -886,9 +855,9 @@ $("xxl").onclick = async function () {
   var w = XLSX.utils.book_new(), W = function (n, a) { XLSX.utils.book_append_sheet(w, A(a), n) };
   if (TAB === "a") W("Totals", [["Daily expenses", -L.sp], ["Monthly", L.pt], ["Everything this month", r2(-L.sp + L.pt)]]);
   if (TAB !== "p") {
-    W("Daily summary", [["Month", L.label, ""], ["Item", "How", "Amount"], ["Last month (" + (L.op === 0 ? "none" : (L.op < 0 ? "deficit" : "surplus")) + ")", "carried into this month", L.op], ["This month balance", L.rate + " x " + L.days + " days", L.bud], ["Spent this month", "daily spending + debt", L.sp], ["Previous debt", "from earlier month, in spent", L.ct["Previous debt"] || 0], ["Deposits", "added this month", L.dp], ["Left for this month", "balance - spent + deposits", r2(L.bud + L.sp + L.dp)], ["FINAL TOTAL", "last month + left", L.rem]]);
+    W("Daily summary", [["Month", L.label, ""], ["Item", "How", "Amount"], ["Last month (" + (L.op === 0 ? "none" : (L.op < 0 ? "deficit" : "surplus")) + ")", "carried into this month", L.op], ["This month balance", L.rate + " x " + L.days + " days", L.bud], ["Spent this month", "daily spending only", L.sp], ["Deposits", "added this month", L.dp], ["Left for this month", "balance - spent + deposits", r2(L.bud + L.sp + L.dp)], ["FINAL TOTAL", "last month + left", L.rem]]);
     W("Daily by category", [["Category", "Spent"]].concat(L.ck.map(function (k) { return [k, -L.ct[k]] })));
-    W("Daily entries", [["Date", "Type", "Amount", "Category", "Note"]].concat(rows.map(function (e) { return [e.date, e.carry ? label(e) : (e.amount < 0 ? "Spend" : "Deposit"), e.amount, e.cat || "", en(e.note || "")] })));
+    W("Daily entries", [["Date", "Type", "Amount", "Category", "Note"]].concat(rows.map(function (e) { return [e.date, e.carry ? "Carry-in" : (e.amount < 0 ? "Spend" : "Deposit"), e.amount, e.cat || "", en(e.note || "")] })));
   }
   if (TAB !== "d") {
     W("Monthly by category", [["Category", "Paid"]].concat(Object.keys(L.pc).map(function (k) { return [k, L.pc[k]] })));

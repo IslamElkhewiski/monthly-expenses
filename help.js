@@ -4,19 +4,10 @@
 (function () {
   var box = null, open = document.getElementById("hbtn");
   var G = [
-    ["The simple idea", [
-      ["#add", "Each month you get 13 $ (your daily amount) for every day. Spend takes money out. Deposit puts money in. Whatever is left, or short, moves to the next month by itself."],
-      ["#bm", "Example: January = 31 × $13 = $403. Spend $50 and you have $353."]]],
-    ["What is new", [
-      ["#bc", "Carry-in: for an old amount with no details. Tap it, type the number, choose Debt or Surplus, then Add. A $100 debt turns $403 into $303 and shows as Previous debt inside Spent this month. Check From last month first, so the same debt is not counted twice."],
-      ["#ypdf", "Yearly PDF: every month of the year, the totals by category, and previous debt."],
-      ["#yxl", "The same yearly totals in Excel."],
-      ["#add", "A note typed in Arabic is translated to English when you tap Add. This needs internet for words the app does not know."]]],
     ["Start here: every day", [
       ['#etab [data-m="d"]', "For anything you buy during the day."],
       ["#bm", "You paid for something: tap Spend, type the amount, pick a category."],
       ["#bp", "Extra money came in: tap Deposit."],
-      ["#bc", "Debt or surplus from before. Debt counts with daily spending and shows as Previous debt. Surplus adds to your balance."],
       ["#add", "Last step: tap Add to save it."]]],
     ["Monthly payments", [
       ['#etab [data-m="p"]', "Rent, bills, barber. Tracked separately and not taken from the final total."]]],
@@ -27,9 +18,7 @@
       ["Del", "Trash: delete a record. It asks you first."]]],
     ["Reports", [
       ["#xpdf", "A monthly report to read or send. First choose All together, Daily or Monthly."],
-      ["#xxl", "The same report as an Excel file."],
-      ["#ypdf", "The whole year: every month, every category and the totals."],
-      ["#yxl", "The yearly report in Excel."]]],
+      ["#xxl", "The same report as an Excel file."]]],
     ["Protect your data (important)", [
       ["#bk", "A text copy to keep in Notes. Do it every week."],
       ["#bjson", "A file copy. Keep it in iCloud or Drive."],
@@ -44,7 +33,6 @@
       ["#rcarry", "Zeros the carry-over. Your records stay."],
       ["#rall", "Deletes everything. Back up first."]]],
     ["Updates", [
-      ["#bc", "Do not add a debt that is already carried over from last month, or it is counted twice."],
       ["#vbtn", "Gets the latest version from GitHub. It lights up when an update is ready."]]]
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }

@@ -157,5 +157,3 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #tsec,#csec,#rpsec{margin-top:10px}
 @keyframes unfold{from{opacity:0;transform:translateY(-6px)}}
 @media (min-width:900px){body{align-items:start}}
-
-.seg button{white-space:nowrap;font-size:13px;padding-left:4px;padding-right:4px;min-width:0}
