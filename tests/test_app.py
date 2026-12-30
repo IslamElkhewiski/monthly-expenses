@@ -54,7 +54,7 @@ with sync_playwright() as p:
     page.click("#hbtn")
     assert page.locator("#help .hrow").count() > 15, "guide is broken"
     page.click("#help .hhead button")
-    for button, body in (("#ttog", "#tsec"), ("#ctog", "#csec"), ("#stog", "#sbody")):
+    for button, body in (("#ttog", "#tsec"), ("#ctog", "#csec"), ("#yrtog", "#yrsec"), ("#stog", "#sbody")):
         assert not page.is_visible(body), body + " should start closed"
         page.click(button)
         assert page.is_visible(body), body + " does not open"
@@ -71,6 +71,15 @@ with sync_playwright() as p:
     old.goto("http://127.0.0.1:8765/")
     assert old.evaluate("() => S.entries.length") == 1, "old data was not carried over"
     assert old.evaluate("() => localStorage.getItem('budget_tracker_v1') !== null"), "old data removed"
+    page.click("#yrtog")
+    assert page.locator("#yrmonths .yr-mrow").count() == 12, "annual report must show 12 months"
+    page.click('#yrseg [data-yt="p"]')
+    page.click('#yrseg [data-yt="a"]')
+    with page.expect_download():
+        page.click("#yrpdf")
+    with page.expect_download():
+        page.click("#yrxl")
+    page.click("#yrtog")
     assert not errors, errors
     browser.close()
 server.shutdown()
