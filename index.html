@@ -59,13 +59,13 @@
 <div class="card hero" id="hero">
   <div class="sl"><span id="dfl">From last month</span><b id="open"></b></div>
   <div class="sl"><span id="bform">Balance</span><b id="bud"></b></div>
+  <div class="sl" id="deprow" style="display:none"><span>Deposits</span><b id="dep"></b></div>
   <div class="sl"><span>Spent this month</span><b id="spent"></b></div>
   <div class="sl tot"><span id="rlab">Final total balance</span><b id="rem" class="big"></b></div>
   <div id="tform" style="text-align:center;opacity:.85;font-size:11.5px;padding-bottom:2px"></div>
   <div id="hid" style="display:none"><span id="status"></span>
     <div class="bar" id="bar"><i id="barf"></i></div>
     <div id="trio"></div><span id="lftl"></span><b id="lft"></b><span id="lcap"></span>
-    <div id="deprow"><b id="dep"></b></div>
     <div id="pdrow"><span id="pdl"></span><b id="perday"></b></div>
   </div>
 </div>
@@ -111,7 +111,7 @@
       <button class="chip on" data-m="d" style="flex:1;padding:11px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/></svg> Daily</button>
       <button class="chip" data-m="p" style="flex:1;padding:11px"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Monthly</button>
     </div>
-    <input id="rsearch" type="search" aria-label="Search records" placeholder="Search note, category, amount, date" autocomplete="off">
+    <input id="rsearch" type="search" aria-label="Search records" placeholder="Search records" autocomplete="off">
     <div id="list"></div>
     <div id="plist" style="display:none"></div>
   </div>

@@ -7,14 +7,15 @@
   function put(id, t) { document.getElementById(id).textContent = t }
   function time(d) { return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) }
   function show(state, kind, note) {
-    var d = mine.n ? new Date(mine.at) : null;
+    var d = mine.at ? new Date(mine.at) : null;
+    var full = d ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + " · " + time(d) : "";
     bar.setAttribute("data-s", kind || "ok");
     put("vstate", state);
     put("vmon", d ? d.toLocaleDateString("en-US", { month: "short" }).toUpperCase() : "DEV");
     put("vday", d ? d.getDate() : "–");
-    put("vwhen", d ? d.toLocaleDateString("en-US", { weekday: "long" }) + " · " + time(d) : "Local version");
-    put("vsub", note || (d ? "Last update" : "Not published") + (checked ? " · checked " + time(checked) : ""));
-    txt.title = mine.n ? "Version " + mine.n : "";
+    put("vwhen", "Version " + (mine.v || "0.1.1"));
+    put("vsub", (note ? note + " · " : "") + (d ? "Updated " + full : "Not published"));
+    txt.title = checked ? "Checked " + time(checked) : "";
   }
   function check() {
     return fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (v) {

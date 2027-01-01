@@ -63,6 +63,7 @@ function cleanRec(x, isPay) {
 }
 function normalizeState(p) {
   p = (p && typeof p === "object") ? p : {};
+  var bg = {}; Object.keys(p.budgets || {}).forEach(function (k) { var v = Number(p.budgets[k]); if (v > 0 && v <= 1e9) bg[k] = v });
   var baseRate = (typeof p.rate === "number" && p.rate >= 0 && isFinite(p.rate)) ? p.rate : 13;
   var rates = {};
   if (p.rates && typeof p.rates === "object") Object.keys(p.rates).forEach(function (k) { var v = Number(p.rates[k]); if (MRE.test(k) && isFinite(v) && v >= 0) rates[k] = v });
@@ -75,7 +76,7 @@ function normalizeState(p) {
     entries: (Array.isArray(p.entries) ? p.entries : []).map(function (x) { return cleanRec(x, false) }).filter(Boolean),
     pays: (Array.isArray(p.pays) ? p.pays : []).map(function (x) { return cleanRec(x, true) }).filter(Boolean),
     log: (Array.isArray(p.log) ? p.log : []).filter(function (x) { return x && typeof x === "object" && x.m }).slice(0, LOG_MAX).map(function (x) { return { id: String(x.id || uid()), t: String(x.t || ""), m: String(x.m).slice(0, 300) } }),
-    resetCarry: rc,
+    resetCarry: rc, budgets: bg,
     lastBackup: Number(p.lastBackup) || null, last: String(p.last || ""), view: MRE.test(p.view || "") ? p.view : "", ver: Number(p.ver) || 0
   };
 }
@@ -85,7 +86,6 @@ try {
   var r0 = localStorage.getItem(KEY);
   if (r0) { var p0 = JSON.parse(r0); if (p0 && Array.isArray(p0.entries)) S = normalizeState(p0); }
 } catch (e) { }
-if (S.view) { view = new Date(parseInt(S.view.slice(0, 4), 10), parseInt(S.view.slice(5), 10) - 1, 1) }
 view.setDate(1);
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) { }
 
@@ -100,12 +100,12 @@ function shortNum(n) {
   return sg + Math.round(a);
 }
 function stamp() { var d = new Date(); return d.toLocaleDateString("en-US") + " " + d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) }
-function mime(name) { return /\.pdf$/i.test(name) ? "application/pdf" : /\.xlsx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.json$/i.test(name) ? "application/json" : /\.csv$/i.test(name) ? "text/csv" : "application/octet-stream" }
+function mime(name) { return /\.pdf$/i.test(name) ? "application/pdf" : /\.png$/i.test(name) ? "image/png" : /\.xlsx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.json$/i.test(name) ? "application/json" : /\.csv$/i.test(name) ? "text/csv" : "application/octet-stream" }
 function dl(name, data) { var b = data instanceof Blob ? data : new Blob([data], { type: mime(name) }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 60000) }
 function RT(ym) { var r = (typeof S.rate === "number" ? S.rate : 13), ks = Object.keys(S.rates || {}).sort(); ks.forEach(function (k) { if (k <= ym) r = S.rates[k] }); return r }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] }) }
 function COL(k) { return COLS[k] || "#adb5bd" }
-function lat(t) { return String(t || "").replace(/[\u00a0\u202f]/g, " ").replace(/[^\x20-\x7E]/g, "") }
+function lat(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u00a0\u202f]/g, " ").normalize("NFC").replace(/[^\x20-\x7E\u0600-\u06FF]/g, "") }
 function esp(t) { return String(t).replace(/([\\()])/g, "\\$1") }
 function rgbf(h) { return [1, 3, 5].map(function (i) { return (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3) }).join(" ") }
 
@@ -191,7 +191,7 @@ function save(q) {
   if (q) { clearTimeout(saveTimer); saveTimer = setTimeout(function () { flushSave(true) }, 250); return }
   clearTimeout(saveTimer); flushSave(false);
 }
-function log(m) { S.log.unshift({ id: uid(), t: stamp(), m: m }); if (S.log.length > LOG_MAX) S.log.length = LOG_MAX; S.last = stamp(); save() }
+function log(m) { if (!/^(Reset |Restored |Zeroed )/.test(m)) { try { localStorage.removeItem(KEY + "_prev") } catch (e) { } if ($("ur")) $("ur").style.display = "none" } S.log.unshift({ id: uid(), t: stamp(), m: m }); if (S.log.length > LOG_MAX) S.log.length = LOG_MAX; S.last = stamp(); save() }
 
 function gotoMonthOf(dateStr) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "")); if (!m) return;
@@ -208,7 +208,7 @@ function computeCarryOver(y, m, pre, cin) {
     if (rc[pp]) { op = 0 }
     var dd = new Date(cy, cm + 1, 0).getDate(), net = 0;
     S.entries.forEach(function (e) { if (String(e.date || "").indexOf(pp) === 0) net += e.amount });
-    op += RT(pp) * dd + net;
+    op += (pp <= defaultStart() ? RT(pp) * dd : 0) + net;
     cm++; if (cm > 11) { cm = 0; cy++ }
     var nextKey = cy + "-" + String(cm + 1).padStart(2, "0");
     if (rc[nextKey]) op = 0;
@@ -266,7 +266,7 @@ function render() {
     else $("sm_cur").textContent = "Current: " + (S.start || defaultStart());
     $("ob").value = Math.abs(Number(S.openBal) || 0);
     if ((Number(S.openBal) || 0) !== 0) OBS = Number(S.openBal) > 0 ? "s" : "d"; obDraw();
-    $("bud").textContent = money(bud); $("spent").textContent = money(sp); $("dep").textContent = "+" + money(dp);
+    $("deprow").style.display = dp ? "" : "none"; $("bud").textContent = money(bud); $("spent").textContent = money(sp); $("dep").textContent = "+" + money(dp);
     $("rem").textContent = money(rem); $("rem").className = "big " + (rem < 0 ? "bad" : "ok");
     $("status").textContent = rem < 0 ? "Over limit" : "Within limit"; $("status").className = "pill " + (rem < 0 ? "bad" : "ok");
     var pool = op + bud + dp; $("barf").style.width = (pool > 0 ? Math.min(100, Math.max(0, Math.round(-sp / pool * 100))) : (sp < 0 ? 100 : 0)) + "%";
@@ -281,7 +281,7 @@ function render() {
     psAll.forEach(function (x) { pt += x.amount; pc[x.cat] = (pc[x.cat] || 0) + x.amount });
     pt = r2(pt); Object.keys(pc).forEach(function (k) { pc[k] = r2(pc[k]) });
     var ps = psAll;
-    $("plist").innerHTML = psAll.filter(matchQ).map(function (x) { return '<div class="it"><div><span class="a n">' + pm(x.amount) + '</span><small class="cat-pill">' + esc(x.date) + ' · ' + (ICONP[x.cat] || "") + " " + esc(x.cat) + (x.note ? " · " + esc(x.note) : "") + '</small></div><button data-pd="' + esc(x.id) + '" aria-label="Delete payment">' + SVG["Del"] + '</button></div>' }).join("") || '<div style="color:var(--mut);font-size:14px">' + (QRY ? "No matches." : "No monthly items this month.") + '</div>';
+    $("plist").innerHTML = psAll.filter(matchQ).map(function (x) { return '<div class="it"><div><span class="a n">' + pm(x.amount) + '</span><small class="cat-pill">' + esc(x.date) + ' · ' + (ICONP[x.cat] || "") + " " + esc(x.cat) + (x.note ? " · " + esc(x.note) : "") + '</small></div><div style="display:flex;flex:none"><button data-pe="' + esc(x.id) + '" aria-label="Edit payment">' + SVG["Edit"] + '</button><button data-pd="' + esc(x.id) + '" aria-label="Delete payment">' + SVG["Del"] + '</button></div></div>' }).join("") || '<div style="color:var(--mut);font-size:14px">' + (QRY ? "No matches." : "No monthly items this month.") + '</div>';
     LAST = { label: $("mlabel").textContent, es: es, op: op, bud: bud, sp: sp, dp: dp, rem: rem, ct: ct, ck: ck, days: days, ps: ps, pt: pt, pc: pc, rate: curRate };
     drawStats(); drawTotals(); drawAnnual(); sv();
   } catch (e) {
@@ -438,6 +438,8 @@ $("add").onclick = async function () {
   var a = Math.round(parseFloat($("amt").value) * 100) / 100;
   if (!(a > 0) || a > 1e9) { sayA(a > 1e9 ? "That amount is too large." : "Type an amount first."); return }
   var s0 = sign, c0 = CAT, d0 = $("date").value, ed0 = EDIT, origNote = $("note").value.trim(), nt = origNote, b = $("add"), lbl = b.textContent;
+  var old = S.entries.find(function (x) { return String(x.id) === String(ed0) });
+  if (old && old.origNote === origNote && old.note) nt = old.note;
   if (sign < 0 && CAT === "Other" && AR.test(nt)) {
     b.disabled = true; b.textContent = "Translating...";
     var tr = await translateAr(nt);
@@ -667,6 +669,50 @@ async function saveFile(name, data) {
 }
 
 function en(t) { return TR[t] || t }
+/* draws the PDF page commands on canvases, so images match the PDF exactly */
+function paint(pdf, sc) {
+  return (pdf.match(/stream\n[\s\S]*?\nendstream/g) || []).map(function (raw) {
+    var cv = document.createElement("canvas"); cv.width = Math.round(612 * sc); cv.height = Math.round(792 * sc);
+    var g = cv.getContext("2d"), a = [], x = 0, y = 0, fs = 10, bold = false, fill = "#000";
+    g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.scale(sc, sc); g.beginPath();
+    function col() { return "rgb(" + a.splice(-3).map(function (v) { return Math.round(v * 255) }).join(",") + ")" }
+    (raw.slice(7, -10).match(/\((?:\\.|[^\\)])*\)|\[[^\]]*\]|\/\w+|[^\s()\[\]\/]+/g) || []).forEach(function (t) {
+      if (t === "rg") fill = col(); else if (t === "RG") g.strokeStyle = col(); else if (t === "w") g.lineWidth = +a.pop();
+      else if (t === "re") { var r = a.splice(-4).map(Number); g.rect(r[0], 792 - r[1] - r[3], r[2], r[3]) }
+      else if (t === "m" || t === "l") { var p = a.splice(-2).map(Number); g[t === "m" ? "moveTo" : "lineTo"](p[0], 792 - p[1]) }
+      else if (t === "f" || t === "S" || t === "B") { g.fillStyle = fill; if (t !== "S") g.fill(); if (t !== "f") g.stroke(); g.beginPath() }
+      else if (t === "d") { a.pop(); g.setLineDash(a.pop().match(/\d+/g) || []) }
+      else if (t === "BT") { x = y = 0 } else if (t === "Tf") { fs = +a.pop(); bold = a.pop() === "/F2" }
+      else if (t === "Td") { y += +a.pop(); x += +a.pop() }
+      else if (t === "Tj") { var s = a.pop().slice(1, -1).replace(/\\(.)/g, "$1"); g.fillStyle = fill; g.font = (bold ? "bold " : "") + fs + "px Helvetica, Arial, sans-serif"; g.fillText(s, x, 792 - y, tw(s, fs, bold) * 1.08) }
+      else if (t !== "ET") a.push(t);
+    });
+    return cv;
+  });
+}
+function imagePdf(pages) {
+  var o = [], n = pages.length, out = "%PDF-1.4\n", off = [], k;
+  o[1] = "<< /Type /Catalog /Pages 2 0 R >>"; o[2] = "<< /Type /Pages /Kids [" + pages.map(function (_, i) { return (3 + i * 3) + " 0 R" }).join(" ") + "] /Count " + n + " >>";
+  pages.forEach(function (cv, i) { var b = 3 + i * 3, jpg = atob(cv.toDataURL("image/jpeg", .92).split(",")[1]), c = "q 612 0 0 792 0 0 cm /I Do Q";
+    o[b] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /I " + (b + 2) + " 0 R >> >> /Contents " + (b + 1) + " 0 R >>";
+    o[b + 1] = "<< /Length " + c.length + " >>\nstream\n" + c + "\nendstream";
+    o[b + 2] = "<< /Type /XObject /Subtype /Image /Width " + cv.width + " /Height " + cv.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n" + jpg + "\nendstream" });
+  for (k = 1; k < o.length; k++) { off[k] = out.length; out += k + " 0 obj\n" + o[k] + "\nendobj\n" }
+  var xr = out.length; out += "xref\n0 " + o.length + "\n0000000000 65535 f \n";
+  for (k = 1; k < o.length; k++) out += String(off[k]).padStart(10, "0") + " 00000 n \n";
+  out += "trailer\n<< /Size " + o.length + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF";
+  return new Blob([Uint8Array.from(out, function (ch) { return ch.charCodeAt(0) })], { type: "application/pdf" });
+}
+var IMG = false;
+async function saveReport(name, pdf) {
+  var img = IMG; IMG = false;
+  if (!img) return saveFile(name, /[\u0600-\u06FF]/.test(pdf) ? imagePdf(paint(pdf, 2)) : new Blob([pdf], { type: "application/pdf" }));
+  var n = (pdf.match(/endstream/g) || []).length, pages = paint(pdf, Math.min(2, Math.sqrt(15e6 / (612 * 792 * n))));
+  var all = document.createElement("canvas"); all.width = pages[0].width; all.height = pages[0].height * n;
+  pages.forEach(function (c, i) { all.getContext("2d").drawImage(c, 0, i * pages[0].height) });
+  var blob = await new Promise(function (res) { all.toBlob(res, "image/png") });
+  return saveFile(name.replace(/\.pdf$/, ".png"), blob);
+}
 async function prep(L) {
   var ar = []; L.es.concat(L.ps).forEach(function (e) { if (e.note && AR.test(e.note) && ar.indexOf(e.note) < 0 && !TR[e.note]) ar.push(e.note) });
   TRF = ""; if (!ar.length) return;
@@ -692,9 +738,28 @@ async function prep(L) {
   } catch (e) { TRF = "Could not translate some Arabic notes. They stay in Arabic in Excel and are left out of the PDF. "; xm(TRF) }
 }
 
+/* Helvetica width estimate, used to center and fit PDF text */
+function tw(s, fs, b) { var w = 0; String(s).split("").forEach(function (c) { w += /[0-9$]/.test(c) ? .556 : /[ .,:;!\/\[\]]/.test(c) ? .278 : /[ijl|']/.test(c) ? .23 : /[-()ftr]/.test(c) ? .34 : /[MWm]/.test(c) ? .87 : /[A-Z%+=]/.test(c) ? .68 : .54 }); return w * fs * (b ? 1.06 : 1) }
+function tx(s, x, y, fs, b) { return "BT /" + (b ? "F2" : "F1") + " " + fs.toFixed(1) + " Tf " + x.toFixed(1) + " " + y.toFixed(1) + " Td (" + esp(s) + ") Tj ET " }
+function mid(s, x, w, y, fs, b) { s = String(s); while (fs > 5.5 && tw(s, fs, b) > w - 8) fs -= .3; return tx(s, x + (w - tw(s, fs, b)) / 2, y, fs, b) }
+function wrap(s, w, fs) { var out = [], cur = ""; String(s).split(/\s+/).forEach(function (word) { while (tw(word, fs) > w) { var n = word.length; while (n > 1 && tw(word.slice(0, n), fs) > w) n--; if (cur) { out.push(cur); cur = "" } out.push(word.slice(0, n)); word = word.slice(n) } var t = cur ? cur + " " + word : word; if (tw(t, fs) > w) { out.push(cur); cur = word } else cur = t }); out.push(cur); return out }
+
 function makePdf(T, title, sub) {
-  var pgs = [[]], y = 682;
-  T.forEach(function (l) { var h = l.h || ((l.s || 10) + 5 + (l.gap || 0)); if (y - h < 58) { pgs.push([]); y = 744 } pgs[pgs.length - 1].push({ l: l, y: y }); y -= h });
+  var pgs = [[]], y = 682, head = null;
+  function put(l, h) { pgs[pgs.length - 1].push({ l: l, y: y }); y -= h }
+  T.forEach(function (l) {
+    var cells = l.row || l.st, h = l.h || ((l.s || 10) + 5 + (l.gap || 0));
+    if (cells) {
+      l.cells = cells; l.w = l.st ? [190, 190, 124] : (cells[0] === "Date" || /^\d{4}-\d\d-/.test(cells[0])) ? [76, 84, 230, 114] : [126, 126, 126, 126];
+      l.lines = l.w[1] === 84 ? wrap(cells[2], 218, 9) : null;
+      if (l.lines && l.lines.length > 1) h += (l.lines.length - 1) * 11;
+    }
+    /* keep a title together with what follows it */
+    var need = h + (l.sec ? 110 : (l.b && l.t) ? 70 : l.hdr ? 38 : 0);
+    if (y - need < 54) { pgs.push([]); y = 736; if (cells && !l.hdr && head) put(head, 22) }
+    if (l.hdr) head = l;
+    l.hh = h; put(l, h);
+  });
   var o = [];
   o[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   o[2] = "<< /Type /Pages /Kids [" + pgs.map(function (_, i) { return (6 + i * 2) + " 0 R" }).join(" ") + "] /Count " + pgs.length + " >>";
@@ -722,18 +787,15 @@ function makePdf(T, title, sub) {
         st += "0.18 0.16 0.22 rg BT /F2 9.2 Tf 54 " + y0 + " Td (" + esp(lat(l.label).slice(0, 18)) + ") Tj ET ";
         st += "0.92 0.92 0.95 rg 170 " + (y0 - 2) + " " + barW.toFixed(1) + " 9 re f ";
         st += rgbf(l.col) + " rg 170 " + (y0 - 2) + " " + Math.max(l.pct > 0 ? 2 : 0, barW * l.pct / 100).toFixed(1) + " 9 re f ";
-        st += "0.18 0.16 0.22 rg BT /F1 " + rfs + " Tf " + Math.max(175 + barW, 558 - rw).toFixed(1) + " " + y0 + " Td (" + esp(rt) + ") Tj ET 0 0 0 rg\n";
+        st += "0.18 0.16 0.22 rg BT /F1 " + rfs + " Tf " + (558 - tw(rt, rfs)).toFixed(1) + " " + y0 + " Td (" + esp(rt) + ") Tj ET 0 0 0 rg\n";
       }
       else if (l.boxes) {
         var nb = l.boxes.length, bw = (504 - (nb - 1) * 12) / nb;
         l.boxes.forEach(function (bx, bi) {
           var x = 54 + bi * (bw + 12), yb = y0 - 54, cc = rgbf(bx.col || "#9f1239");
-          var bvt = lat(bx.v), vfs = Math.min(14.5, Math.max(8.5, (bw - 20) / Math.max(1, bvt.length * 0.62)));
-          st += "0.97 0.97 0.99 rg " + x.toFixed(1) + " " + yb + " " + bw.toFixed(1) + " 60 re f ";
-          st += "0.86 0.86 0.90 RG 0.6 w " + x.toFixed(1) + " " + yb + " " + bw.toFixed(1) + " 60 re S ";
+          st += "0.97 0.97 0.99 rg 0.86 0.86 0.90 RG 0.6 w " + x.toFixed(1) + " " + yb + " " + bw.toFixed(1) + " 60 re B ";
           st += cc + " rg " + x.toFixed(1) + " " + (yb + 56) + " " + bw.toFixed(1) + " 4 re f ";
-          st += "0.40 0.40 0.48 rg BT /F1 8 Tf " + (x + 10).toFixed(1) + " " + (yb + 39) + " Td (" + esp(lat(bx.l).slice(0, Math.floor((bw - 16) / 4.4))) + ") Tj ET ";
-          st += cc + " rg BT /F2 " + vfs.toFixed(1) + " Tf " + (x + 10).toFixed(1) + " " + (yb + 15) + " Td (" + esp(bvt) + ") Tj ET ";
+          st += "0.40 0.40 0.48 rg " + mid(lat(bx.l), x, bw, yb + 37, 8.5) + cc + " rg " + mid(lat(bx.v), x, bw, yb + 15, 14.5, true);
         });
         st += "0 0 0 rg\n";
       }
@@ -748,20 +810,19 @@ function makePdf(T, title, sub) {
         var ly = y0 - 84 + l.budget / mx * 64;
         st += "0.45 0.45 0.52 RG [3 3] 0 d 0.7 w 54 " + ly.toFixed(1) + " m 558 " + ly.toFixed(1) + " l S [] 0 d 0.4 0.4 0.48 rg BT /F1 8 Tf 56 " + (y0 - 98) + " Td (Day 1) Tj ET BT /F1 8 Tf " + (556 - 28).toFixed(1) + " " + (y0 - 98) + " Td (Day " + nn + ") Tj ET 0 0 0 rg\n";
       }
-      else if (l.st) {
-        var c5 = l.st, f4 = (l.hdr || l.b) ? "F2" : "F1";
-        if (l.hdr) st += "0.14 0.12 0.19 rg 54 " + (y0 - 6) + " 504 20 re f 1 1 1 rg ";
-        else { if (l.b) st += "0.97 0.92 0.94 rg 54 " + (y0 - 5) + " 504 18 re f "; else if (l.zebra) st += "0.97 0.97 0.99 rg 54 " + (y0 - 5) + " 504 18 re f "; st += "0.14 0.12 0.19 rg 0.86 0.86 0.90 RG 0.5 w 54 " + (y0 - 5) + " m 558 " + (y0 - 5) + " l S " }
-        var s5v = String(c5[2]), s5fs = s5v.length > 16 ? 8.0 : 9.5;
-        st += "BT /" + f4 + " 9.2 Tf 62 " + y0 + " Td (" + esp(String(c5[0]).slice(0, 34)) + ") Tj ET BT /" + f4 + " 9.2 Tf 250 " + y0 + " Td (" + esp(String(c5[1]).slice(0, 30)) + ") Tj ET BT /" + f4 + " " + s5fs + " Tf " + Math.max(415, 550 - s5v.length * s5fs * 0.56).toFixed(1) + " " + y0 + " Td (" + esp(s5v) + ") Tj ET 0 0 0 rg\n";
-      }
-      else if (l.row) {
-        var xs = [62, 134, 224], ls = [10, 14, 34], c = l.row, f3 = l.hdr ? "F2" : "F1";
-        if (l.hdr) st += "0.14 0.12 0.19 rg 54 " + (y0 - 6) + " 504 20 re f 1 1 1 rg ";
-        else { if (l.zebra) st += "0.97 0.97 0.99 rg 54 " + (y0 - 5) + " 504 18 re f "; st += "0.18 0.16 0.22 rg 0.86 0.86 0.90 RG 0.5 w 54 " + (y0 - 5) + " m 558 " + (y0 - 5) + " l S " }
-        [0, 1, 2].forEach(function (j) { st += "BT /" + f3 + " 9.5 Tf " + xs[j] + " " + y0 + " Td (" + esp(String(c[j]).slice(0, ls[j])) + ") Tj ET " });
-        var c3v = String(c[3]), c3fs = c3v.length > 15 ? 8.0 : 9.5;
-        st += "BT /" + f3 + " " + c3fs + " Tf " + Math.max(415, 550 - c3v.length * c3fs * 0.56).toFixed(1) + " " + y0 + " Td (" + esp(c3v) + ") Tj ET 0 0 0 rg\n";
+      else if (l.cells) {
+        var top = y0 + 13, hh = l.hh, x = 54;
+        if (l.hdr) st += "0.14 0.12 0.19 rg ";
+        else st += l.b ? "0.97 0.91 0.93 rg " : l.zebra ? "0.96 0.96 0.98 rg " : "1 1 1 rg ";
+        st += "54 " + (top - hh) + " 504 " + hh + " re f 0.86 0.86 0.90 RG 0.5 w 54 " + (top - hh) + " m 558 " + (top - hh) + " l S ";
+        st += l.hdr ? "1 1 1 rg " : "0.14 0.12 0.19 rg ";
+        l.cells.forEach(function (c, j) {
+          var w = l.w[j], f = !!(l.hdr || l.b);
+          if (j === 2 && l.lines) l.lines.forEach(function (s, k) { st += mid(s, x, w, y0 - k * 11, 9, f) });
+          else st += mid(c, x, w, y0 - (hh - (l.hdr ? 22 : 19)) / 2, 9.2, f);
+          x += w;
+        });
+        st += "0 0 0 rg\n";
       }
       else {
         var sz = l.s || 10, f = l.b ? "F2" : "F1";
@@ -775,8 +836,7 @@ function makePdf(T, title, sub) {
       }
     });
     st += "0.86 0.86 0.90 RG 0.6 w 54 38 m 558 38 l S ";
-    st += "0.48 0.46 0.54 rg BT /F1 8 Tf 54 26 Td (Monthly Expenses Report  |  Black Stone) Tj ET ";
-    st += "BT /F1 8 Tf 508 26 Td (Page " + (i + 1) + " of " + pgs.length + ") Tj ET 0 0 0 rg\n";
+    st += "0.48 0.46 0.54 rg " + mid("Monthly Expenses Report  |  Black Stone  |  Page " + (i + 1) + " of " + pgs.length, 54, 504, 26, 8) + "0 0 0 rg\n";
     o[6 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents " + (7 + i * 2) + " 0 R >>";
     o[7 + i * 2] = "<< /Length " + st.length + " >>\nstream\n" + st + "\nendstream"
   });
@@ -794,16 +854,16 @@ function catBars(T, rows, colf) {
   rows.forEach(function (r) { T.push({ bar: 1, pct: r.v / tot * 100, col: colf(r.k), label: r.k, right: Math.round(r.v / tot * 100) + "%  " + pm(r.v), h: 20 }) })
 }
 function HDR() { return { row: ["Date", "Category", "Note", "Amount"], hdr: 1, h: 22 } }
-function ROW(d, c, n, a, z) { var nn = lat(n).trim(); if (!nn && n) nn = "[Arabic item]"; return { row: [d, lat(c), nn, a], zebra: z, h: 19 } }
+function ROW(d, c, n, a, z) { var nn = lat(n).trim(); if (!nn && n) nn = t; return { row: [d, lat(c), nn, a], zebra: z, h: 19 } }
 function secDaily(T, L) {
   var carry = L.op, defl = carry < 0, left = r2(L.bud + L.sp + L.dp), rate = L.rate;
   function ST(a, b, c, z, bd) { return { st: [lat(a), lat(b), c], zebra: z, b: bd, h: 19 } }
-  T.push({ t: "DAILY EXPENSES (" + rate + " per day)", sec: 1, h: 28 }, { boxes: [{ l: "Spent this month", v: pm(L.sp), col: "#e5484d" }, { l: carry === 0 ? "From last month" : (defl ? "Deficit from last month" : "Surplus from last month"), v: pm(carry), col: defl ? "#e8590c" : "#12a36b" }, { l: L.rem < 0 ? "FINAL TOTAL (deficit)" : "FINAL TOTAL", v: pm(L.rem), col: L.rem < 0 ? "#e5484d" : "#12a36b" }], h: 72 }, { t: "", h: 6 }, { st: ["Item", "How", "Amount"], hdr: 1, h: 22 },
+  T.push({ t: "DAILY EXPENSES ($" + rate + " per day)", sec: 1, h: 28 }, { boxes: [{ l: "Spent this month", v: pm(L.sp), col: "#e5484d" }, { l: carry === 0 ? "From last month" : (defl ? "Deficit from last month" : "Surplus from last month"), v: pm(carry), col: defl ? "#e8590c" : "#12a36b" }, { l: L.rem < 0 ? "FINAL TOTAL (deficit)" : "FINAL TOTAL", v: pm(L.rem), col: L.rem < 0 ? "#e5484d" : "#12a36b" }], h: 72 }, { t: "", h: 6 }, { st: ["Item", "How", "Amount"], hdr: 1, h: 22 },
     ST("Last month (" + (carry === 0 ? "none" : (defl ? "deficit" : "surplus")) + ")", "carried into this month", pm(carry), false),
     ST("This month balance", rate + " x " + L.days + " days", pm(L.bud), true),
     ST("Spent this month", "daily spending only", pm(L.sp), false));
   if (L.dp) T.push(ST("Deposits", "added this month", pm(L.dp), true));
-  T.push(ST("Left for this month", "balance - spent", pm(left), false, true), ST("FINAL TOTAL", "last month + left", pm(L.rem), false, true), { t: "", h: 8 }, { t: "Daily spending (dashed = " + rate + " per day)", b: 1, gap: 4 }, { days: dayArr(L), budget: rate, h: 114 });
+  T.push(ST("Left for this month", "balance - spent", pm(left), false, true), ST("FINAL TOTAL", "last month + left", pm(L.rem), false, true), { t: "", h: 8 }, { t: "Daily spending (dashed line = $" + rate + " per day)", b: 1, gap: 4 }, { days: dayArr(L), budget: rate, h: 114 });
   var names = CATS.slice(); L.ck.forEach(function (k) { if (names.indexOf(k) < 0) names.push(k) });
   T.push({ t: "Spending by category", b: 1, gap: 4 }); catBars(T, names.map(function (k) { return { k: k, v: L.ct[k] ? -L.ct[k] : 0 } }).sort(function (a, b) { return b.v - a.v }), COL);
   T.push({ t: "", h: 8 }, { t: "Records", b: 1, gap: 4 }, HDR());
@@ -837,7 +897,7 @@ $("bpdf").onclick = async function () {
   S.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1 }).forEach(function (e, i) { T.push(ROW(e.date, e.carry ? "Carry-in" : (e.amount > 0 ? "Deposit" : (e.cat || "-")), en(e.note || e.origNote || ""), pm(e.amount), i % 2 === 1)) });
   T.push({ t: "", h: 12 }, { t: "ALL MONTHLY RECORDS", sec: 1, h: 28 }, HDR());
   (S.pays || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1 }).forEach(function (x, i) { T.push(ROW(x.date, x.cat, en(x.note || ""), pm(x.amount), i % 2 === 1)) });
-  await saveFile("Monthly_Expenses_backup_" + iso(new Date()) + ".pdf", new Blob([makePdf(T, "Monthly Expenses", "Full backup - " + lat(stamp()))], { type: "application/pdf" }));
+  await saveReport("Monthly_Expenses_backup_" + iso(new Date()) + ".pdf", makePdf(T, "Monthly Expenses", "Full backup - " + lat(stamp())));
   sayH("This PDF is for reading. To restore your data later, use Backup to Notes or Backup file.");
 };
 
@@ -845,7 +905,7 @@ var RNAME = { a: "All together", d: "Daily expenses", p: "Monthly" }, RFILE = { 
 $("xpdf").onclick = async function () {
   var L = LAST; await prep(L); var T = [];
   if (TAB === "a") secAll(T, L); if (TAB !== "p") secDaily(T, L); if (TAB !== "d") secPay(T, L);
-  saveFile("Monthly_Expenses_" + S.view + "_" + RFILE[TAB] + ".pdf", new Blob([makePdf(T, "Monthly Expenses", lat(L.label) + "  -  " + RNAME[TAB])], { type: "application/pdf" }));
+  saveReport("Monthly_Expenses_" + S.view + "_" + RFILE[TAB] + ".pdf", makePdf(T, "Monthly Expenses", lat(L.label) + "  -  " + RNAME[TAB]));
 };
 var XL_P = null;
 function loadXlsx() {
@@ -885,7 +945,16 @@ $("xxl").onclick = async function () {
 };
 
 function drawP() { $("pcats").innerHTML = PCATS.map(function (c) { return '<button class="chip' + (c === PCAT ? ' on' : '') + '" data-c="' + esc(c) + '">' + ICONP[c] + " " + esc(c) + '</button>' }).join("") }
+function drawBudgets() {
+  var box = $("budgets"); if (!box) { box = document.createElement("div"); box.id = "budgets"; $("tbody").after(box); box.onchange = function (ev) { var c = ev.target.getAttribute("data-bg"); if (!c) return; var v = Math.round(parseFloat(ev.target.value) * 100) / 100; if (!S.budgets) S.budgets = {}; if (v > 0 && v <= 1e9) S.budgets[c] = v; else delete S.budgets[c]; log("Budget " + c + ": " + (S.budgets[c] ? money(v) : "removed")); render() } }
+  if (box.contains(document.activeElement)) document.activeElement.blur();
+  var pre = view.getFullYear() + "-" + String(view.getMonth() + 1).padStart(2, "0");
+  box.innerHTML = '<div class="bg-title">Category limits (this month)</div>' + CATS.map(function (c) {
+    var sp = r2(S.entries.reduce(function (t, e) { return t + (e.amount < 0 && e.cat === c && e.date.slice(0, 7) === pre ? -e.amount : 0) }, 0)), lim = (S.budgets || {})[c] || 0, over = lim && sp > lim;
+    return '<div class="bg-row' + (over ? ' over' : '') + '"><span>' + esc(c) + '</span><input data-bg="' + esc(c) + '" type="number" inputmode="decimal" min="0" placeholder="No limit" aria-label="Limit for ' + esc(c) + '" value="' + (lim || "") + '"><small>' + money(sp) + (lim ? (over ? " · over by " + money(r2(sp - lim)) : " · " + money(r2(lim - sp)) + " left") : " spent") + '</small><i><b style="width:' + (lim ? Math.min(100, sp / lim * 100) : 0) + '%"></b></i></div>' }).join("");
+}
 function drawTotals() {
+  drawBudgets();
   var L = LAST, ds = -L.sp, h = "";
   function row(a, b, t) { return '<div class="it"><span class="cat-pill">' + a + '</span><b' + (t ? ' class="tot-val"' : '') + '>' + b + '</b></div>' }
   if (TAB === "d") h = ($("pdrow").style.display === "flex" ? row("Can spend today", $("perday").textContent) : "") + row(L.op < 0 ? "Deficit from last month" : (L.op > 0 ? "Surplus from last month" : "From last month"), pm(L.op)) + row("This month balance (" + L.rate + " x " + L.days + ")", pm(L.bud)) + row("Spent this month", pm(L.sp)) + (L.dp ? row("Deposits", pm(L.dp)) : "") + row("Left for this month", pm(r2(L.bud + L.sp + L.dp))) + row("Final total", pm(L.rem), 1);
@@ -899,16 +968,24 @@ $("tseg").onclick = function (ev) { var btn = ev.target.closest("[data-t]"); if 
 $("pcats").onclick = function (ev) { var btn = ev.target.closest("[data-c]"); if (!btn) return; var c = btn.getAttribute("data-c"); PCAT = (PCAT === c ? "" : c); drawP() };
 $("pdate").value = autoDate;
 ["pamt", "pnote"].forEach(function (i) { $(i).addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("padd").click() } }) });
+var PEDIT = null;
+function pReset() { PEDIT = null; PCAT = ""; $("pamt").value = ""; $("pnote").value = ""; $("pdate").value = autoDate; $("padd").textContent = "Add monthly"; $("pcx").style.display = "none"; drawP() }
+(function () { var c = document.createElement("button"); c.type = "button"; c.id = "pcx"; c.className = "lnk"; c.textContent = "Cancel edit"; c.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px"; c.onclick = pReset; $("padd").after(c) })();
 $("padd").onclick = async function () {
   var a = Math.round(parseFloat($("pamt").value) * 100) / 100; if (!(a > 0) || a > 1e9) { sayP(a > 1e9 ? "That amount is too large." : "Type an amount first."); return }
   var nt = $("pnote").value.trim(), c0 = PCAT, d0 = $("pdate").value;
   if (AR.test(nt)) { var bb = $("padd"); bb.disabled = true; bb.textContent = "Translating..."; var tr = await translateAr(nt); bb.disabled = false; bb.textContent = "Add monthly"; if (tr.text) { nt = tr.text } else { sayP("Could not translate (" + tr.err + "). Saved as typed.") } }
   var dateV = d0; if (!validDate(dateV)) dateV = iso(new Date());
   var x = { id: uid(), date: dateV, amount: a, cat: c0 || "Other", note: nt, at: stamp() };
-  if (!S.pays) S.pays = []; S.pays.push(x); log("Monthly " + pm(a) + " [" + x.cat + "]" + (x.note ? " " + x.note : "") + " on " + x.date);
+  if (!S.pays) S.pays = [];
+  var old = PEDIT && S.pays.find(function (y) { return String(y.id) === String(PEDIT) });
+  if (old) { ask("Save changes to this monthly item?\n" + pm(old.amount) + " → " + pm(a), function () { Object.assign(old, { date: x.date, amount: a, cat: x.cat, note: x.note }); log("Edited monthly " + pm(a) + " [" + x.cat + "] on " + x.date); pReset(); gotoMonthOf(x.date); render() }, $("padd")); return }
+  S.pays.push(x); log("Monthly " + pm(a) + " [" + x.cat + "]" + (x.note ? " " + x.note : "") + " on " + x.date);
   $("pamt").value = ""; $("pnote").value = ""; PCAT = ""; drawP(); gotoMonthOf(x.date); openRec("p"); render();
 };
 $("plist").onclick = function (ev) {
+  var pe = ev.target.closest("[data-pe]");
+  if (pe) { var o = (S.pays || []).find(function (y) { return String(y.id) === pe.getAttribute("data-pe") }); if (!o) return; PEDIT = o.id; PCAT = o.cat; $("etab").querySelector('[data-m="p"]').click(); $("pamt").value = o.amount; $("pdate").value = o.date; $("pnote").value = o.note || ""; drawP(); $("padd").textContent = "Save changes"; $("pcx").style.display = ""; $("pform").scrollIntoView({ block: "center" }); return }
   var btn = ev.target.closest("[data-pd]"); if (!btn) return; var id = btn.getAttribute("data-pd");
   var x = (S.pays || []).find(function (y) { return String(y.id) === String(id) }); if (!x) return;
   ask("Delete this monthly item?\n" + pm(x.amount) + " " + x.cat + " (" + x.date + ")", function () {
@@ -941,11 +1018,11 @@ function availableYears() {
 }
 function computeYear(yr) {
   yr = parseInt(yr, 10) || new Date().getFullYear();
-  var months = [], totBud = 0, totDaily = 0, totPay = 0, totDep = 0, totCarryIn = 0, totCount = 0;
+  var months = [], totBud = 0, totDaily = 0, totPay = 0, totDep = 0, totCarryIn = 0, totCount = 0, net = 0;
   var dCats = {}, pCats = {}, activeAll = [], activeD = [], activeP = [];
   for (var m = 0; m < 12; m++) {
     var pre = yr + "-" + String(m + 1).padStart(2, "0");
-    var days = new Date(yr, m + 1, 0).getDate(), rate = RT(pre), bud = r2(rate * days);
+    var days = new Date(yr, m + 1, 0).getDate(), rate = RT(pre), live = pre >= S.start && pre <= defaultStart(), bud = live ? r2(rate * days) : 0;
     var dSp = 0, dDp = 0, dCin = 0, dCnt = 0, pTot = 0, pCnt = 0;
     S.entries.forEach(function (e) {
       if (String(e.date || "").indexOf(pre) !== 0) return;
@@ -967,6 +1044,9 @@ function computeYear(yr) {
     var comb = r2(dSp + pTot), cnt = dCnt + pCnt;
     var row = { m: m, pre: pre, name: MN_LONG[m], short: MN_SHORT[m], days: days, rate: rate, bud: bud, daily: dSp, dep: dDp, cin: dCin, pay: pTot, total: comb, dCnt: dCnt, pCnt: pCnt, cnt: cnt };
     months.push(row);
+    if (pre === S.start) net += Number(S.openBal) || 0;
+    if ((S.resetCarry || {})[pre]) net = 0;
+    if (live) net += bud + dDp + dCin - dSp;
     totBud += bud; totDaily += dSp; totPay += pTot; totDep += dDp; totCarryIn += dCin; totCount += cnt;
     if (cnt > 0 || comb > 0) activeAll.push(row);
     if (dCnt > 0 || dSp > 0 || dDp > 0) activeD.push(row);
@@ -978,14 +1058,14 @@ function computeYear(yr) {
     year: yr, months: months,
     totBud: r2(totBud), totDaily: r2(totDaily), totPay: r2(totPay),
     totAll: r2(totDaily + totPay), totDep: r2(totDep), totCarryIn: r2(totCarryIn),
-    netDaily: r2(totBud + totDep + totCarryIn - totDaily),
+    netDaily: r2(net),
     totCount: totCount, dCats: dCats, pCats: pCats,
     activeAll: activeAll, activeD: activeD, activeP: activeP
   };
 }
 function yrMetric(row) { return YTAB === "d" ? row.daily : (YTAB === "p" ? row.pay : row.total) }
 function yrExtreme(rows) {
-  var nonEmpty = rows.filter(function (r) { return r.cnt > 0 || yrMetric(r) > 0 });
+  var nonEmpty = rows.filter(function (r) { return (YTAB === "d" ? r.dCnt : YTAB === "p" ? r.pCnt : r.cnt) > 0 });
   if (!nonEmpty.length) return { hi: null, lo: null, count: 0 };
   var hi = nonEmpty[0], lo = nonEmpty[0];
   nonEmpty.forEach(function (r) {
@@ -1019,7 +1099,7 @@ function drawAnnual() {
   kh += kpi("Lowest active", ext.lo ? pm(yrMetric(ext.lo)) : (ext.hi ? pm(yrMetric(ext.hi)) : "$0.00"), ext.lo ? ext.lo.name : (ext.hi ? ext.hi.name : "—"), ext.lo ? "ok" : "");
   if (YTAB !== "p") {
     kh += kpi("Year daily budget", pm(Y.totBud), Y.totDep ? "Deposits: +" + pm(Y.totDep) : "Based on daily rate", "warn");
-    kh += kpi(Y.netDaily < 0 ? "Year deficit" : "Year net result", pm(Y.netDaily), "Budget + dep − daily", Y.netDaily < 0 ? "bad" : "ok");
+    kh += kpi(Y.netDaily < 0 ? "Year deficit" : "Year net result", pm(Y.netDaily), "Since start month", Y.netDaily < 0 ? "bad" : "ok");
   } else {
     kh += kpi("Daily spent (ref)", pm(Y.totDaily), "Not in monthly total", "warn");
     kh += kpi("All combined", pm(Y.totAll), "Daily + monthly", "info");
@@ -1134,7 +1214,7 @@ if ($("yrprev")) {
       T.push({ t: "MONTHLY CATEGORIES", sec: 1, h: 28 });
       catBars(T, pk.map(function (k) { return { k: k, v: Y.pCats[k] } }), function (k) { return PCOL[k] || "#868e96" });
     }
-    var ok = await saveFile("Monthly_Expenses_Annual_" + YR + "_" + RFILE[YTAB] + ".pdf", new Blob([makePdf(T, "Annual Report " + YR, RNAME[YTAB] + "  -  12 months summary")], { type: "application/pdf" }));
+    var ok = await saveReport("Monthly_Expenses_Annual_" + YR + "_" + RFILE[YTAB] + ".pdf", makePdf(T, "Annual Report " + YR, RNAME[YTAB] + "  -  12 months summary"));
     if (ok) yrMsg("Annual PDF saved (" + YR + ").");
   };
   $("yrxl").onclick = async function () {
@@ -1155,7 +1235,7 @@ if ($("yrprev")) {
       ["Year", YR], ["View", RNAME[YTAB]], ["Active months", ext.count],
       ["Total daily budget", Y.totBud], ["Total daily spent", Y.totDaily],
       ["Total deposits", Y.totDep], ["Total monthly paid", Y.totPay],
-      ["All combined spent", Y.totAll], ["Year net (budget+dep-daily)", Y.netDaily],
+      ["All combined spent", Y.totAll], ["Year net (since start month)", Y.netDaily],
       ["Highest month", ext.hi ? ext.hi.name + " (" + pm(yrMetric(ext.hi)) + ")" : "—"],
       ["Lowest active month", ext.lo ? ext.lo.name + " (" + pm(yrMetric(ext.lo)) + ")" : "—"]
     ]);
@@ -1168,6 +1248,8 @@ if ($("yrprev")) {
     if (okXl) yrMsg("Annual Excel saved (" + YR + ").");
   };
 }
+function fitNums() { Array.prototype.forEach.call(document.querySelectorAll(".yr-kv,.big,.tot-val,.sl b"), function (e) { e.style.fontSize = ""; var box = e.classList.contains("tot-val") ? e.parentNode.clientWidth * .55 : e.parentNode.clientWidth - 16; if (box <= 0) return; var fs = parseFloat(getComputedStyle(e).fontSize); while (fs > 8 && e.scrollWidth > Math.min(box, e.clientWidth || box)) e.style.fontSize = (fs -= .5) + "px" }) }
+if (window.ResizeObserver) { var ro = new ResizeObserver(function () { requestAnimationFrame(fitNums) }); ["hero", "tbody", "yrkpis"].forEach(function (i) { ro.observe($(i)) }); new MutationObserver(function () { requestAnimationFrame(fitNums) }).observe(document.body, { subtree: true, childList: true, characterData: true }) }
 drawP(); drawCats(); render();
 
 /* Optional cloud sync: only active inside the Claude runtime; harmless elsewhere. */
@@ -1188,7 +1270,7 @@ drawP(); drawCats(); render();
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "hidden") { clearTimeout(saveTimer); flushSave(true); if (DIRTY) push() }
   if (document.visibilityState === "visible" && !EDIT && $("date").value === autoDate) {
-    var nd = iso(new Date()); if ($("pdate").value === autoDate) $("pdate").value = nd; autoDate = nd; $("date").value = nd; render();
+    var nd = iso(new Date()); if (nd.slice(0, 7) !== autoDate.slice(0, 7)) { view = new Date(); view.setDate(1); YR = view.getFullYear() } if ($("pdate").value === autoDate) $("pdate").value = nd; autoDate = nd; $("date").value = nd; render();
   }
 });
 window.addEventListener("pagehide", function () { clearTimeout(saveTimer); flushSave(true) });
@@ -1213,3 +1295,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { }) });
 }
 window.APP_OK = true; /* read by guard.js */
+
+["xpdf", "yrpdf"].forEach(function (id) { var b = document.createElement("button"); b.type = "button"; b.id = id + "img"; b.className = "lnk"; b.innerHTML = '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 16l-5-5L5 21"/></svg> Save as image'; b.style.cssText = "flex:1 1 130px;padding:12px"; b.onclick = function () { IMG = true; $(id).click() }; $(id).after(b) });
+
+if ($("bk")) $("bk").parentNode.classList.add("bk-grid");
